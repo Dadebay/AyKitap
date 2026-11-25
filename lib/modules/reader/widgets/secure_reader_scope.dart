@@ -7,7 +7,9 @@ import '../../../core/services/screen_protection.dart';
 /// [ScreenProtection]). Draws nothing.
 class SecureReaderScope extends StatefulWidget {
   const SecureReaderScope({super.key, required this.bookId});
-  final int bookId;
+
+  /// Null for an imported file, which has no catalogue access policy to look up.
+  final int? bookId;
 
   @override
   State<SecureReaderScope> createState() => _SecureReaderScopeState();
@@ -20,7 +22,9 @@ class _SecureReaderScopeState extends State<SecureReaderScope> {
   @override
   void initState() {
     super.initState();
-    ScreenProtection.acquireFor(widget.bookId).then((held) {
+    final bookId = widget.bookId;
+    if (bookId == null) return;
+    ScreenProtection.acquireFor(bookId).then((held) {
       // The reader may have closed before the lookup finished.
       if (_disposed) {
         if (held) ScreenProtection.release();

@@ -2,6 +2,8 @@ var book = ePub();
 var rendition;
 var displayed;
 var chapters = []
+var locationsReady = false;
+var pendingProgressSeek = null;
 var clearSelectionOnPageChange = true; // Global flag for selection clearing behavior
 
 // Font state
@@ -145,6 +147,8 @@ function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScr
   initialXPathProcessed = false;
   xpathDisplayInProgress = false;
   initialPositionLoading = false;
+  locationsReady = false;
+  pendingProgressSeek = null;
   _resetPageMetrics();
 
   // The reader's font, set before anything renders.
@@ -254,6 +258,7 @@ function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScr
         console.error('Error calling initialPositionLoaded callback:', e);
       }
     }
+    flushPendingProgressSeek();
     // Setup blocking again to ensure it's active (in case it wasn't set up earlier)
     setupRenditionBlocking();
   });
@@ -1058,6 +1063,7 @@ function sendRelocated(location) {
         href: location.start.href,
         // The actual chapter, anchor and all. See resolveTocHref.
         tocHref: resolveTocHref(location),
+        spineIndex: location.start.index,
         progress: percent,
         page: pages.page,
         totalPages: pages.totalPages
@@ -1073,6 +1079,7 @@ function sendRelocated(location) {
         endXpath: null,
         href: location.start.href,
         tocHref: resolveTocHref(location),
+        spineIndex: location.start.index,
         progress: percent,
         page: pages.page,
         totalPages: pages.totalPages
@@ -1191,6 +1198,7 @@ function sendRelocated(location) {
     // cache below or freshly generated. Was inlined in generate(1600)'s own
     // .then() before; pulled out so both paths can share it.
     function afterLocationsReady() {
+      locationsReady = true;
       // The page count only exists from here on, and the relocations that got
       // the reader to this point all reported page 0 — re-send the current one
       // now that it can be numbered.
@@ -1270,6 +1278,7 @@ function sendRelocated(location) {
               // No CFI fallback, clear the loading flag immediately
               initialPositionLoading = false;
               window.flutter_inappwebview.callHandler('initialPositionLoaded');
+              flushPendingProgressSeek();
             }
           }
           window.flutter_inappwebview.callHandler('locationLoaded');
@@ -1282,6 +1291,7 @@ function sendRelocated(location) {
             // No CFI fallback, clear the loading flag immediately
             initialPositionLoading = false;
             window.flutter_inappwebview.callHandler('initialPositionLoaded');
+            flushPendingProgressSeek();
           }
           window.flutter_inappwebview.callHandler('locationLoaded');
         });
@@ -1292,6 +1302,7 @@ function sendRelocated(location) {
       } else {
         window.flutter_inappwebview.callHandler('locationLoaded');
       }
+      flushPendingProgressSeek();
     }
 
     // A cached locations JSON (see the savedLocations param and
@@ -1307,12 +1318,16 @@ function sendRelocated(location) {
         afterLocationsReady();
       } catch (e) {
         console.error('Error loading saved locations, regenerating:', e);
+        // This book has hundreds of short spine items. Keep generation
+        // cooperative without imposing epub.js's 100 ms delay per item.
+        book.locations.pause = 10;
         book.locations.generate(1600).then(function () {
           afterLocationsReady();
           sendGeneratedLocations();
         });
       }
     } else {
+      book.locations.pause = 10;
       book.locations.generate(1600).then(function () {
         afterLocationsReady();
         sendGeneratedLocations();
@@ -2540,7 +2555,7 @@ function getCurrentLocation(requestId) {
 function pageInfoFor(startCfi, endCfi) {
   var info = { page: 0, totalPages: 0 };
   try {
-    if (!book.locations || !book.locations.length()) return info;
+    if (!locationsReady || !book.locations || !book.locations.length()) return info;
     var totalLocations = book.locations.length();
 
     // locationFromCfi is 0-based.
@@ -2718,6 +2733,14 @@ function resolveTocHref(location) {
 var parseChapters = function (toc) {
   var chapters = []
   toc.forEach(function (chapter) {
+    var section = book.spine && book.spine.get(chapter.href);
+    if (!section && book.spine) {
+      // Some TOCs include a package-directory prefix that spine hrefs omit.
+      var name = hrefFileName(chapter.href);
+      section = book.spine.spineItems.find(function (item) {
+        return hrefFileName(item.href) === name;
+      });
+    }
     chapters.push({
       // NCX <text> nodes carry the source file's own line breaks and
       // indentation, so labels arrive as "\n        Глава 2\n      ".
@@ -2725,6 +2748,7 @@ var parseChapters = function (toc) {
       title: (chapter.label || '').replace(/\s+/g, ' ').trim(),
       href: chapter.href,
       id: chapter.id,
+      spineIndex: section ? section.index : null,
       subitems: parseChapters(chapter.subitems)
     })
   })
@@ -2871,12 +2895,24 @@ function clearSelection() {
 window.clearSelection = clearSelection;
 
 function toProgress(progress) {
-  // book.locations.generate() is async and may not have finished yet (large
-  // books can take longer than callers are willing to wait) — cfiFromPercentage
-  // would throw on an empty location list and silently kill the navigation.
-  if (!book.locations || !book.locations.length()) return;
+  if (typeof progress !== 'number' || !isFinite(progress)) return;
+  // A partially generated list has entries but its `total` is still zero.
+  // cfiFromPercentage(0.5) would therefore resolve to the first page.
+  pendingProgressSeek = Math.max(0, Math.min(1, progress));
+  flushPendingProgressSeek();
+}
+
+function flushPendingProgressSeek() {
+  if (!locationsReady || initialPositionLoading || pendingProgressSeek === null ||
+      !rendition || !book.locations || !book.locations.length()) return;
+  var progress = pendingProgressSeek;
+  pendingProgressSeek = null;
   var cfi = book.locations.cfiFromPercentage(progress);
-  rendition.display(cfi);
+  if (cfi) {
+    Promise.resolve(rendition.display(cfi)).catch(function (e) {
+      console.error('Error seeking to progress:', e);
+    });
+  }
 }
 
 

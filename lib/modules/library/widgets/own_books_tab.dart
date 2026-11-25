@@ -111,68 +111,34 @@ class _OwnBooksTabState extends State<OwnBooksTab> {
               child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(
-                onTap: _pickFile,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 28),
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Column(
-                    children: [
-                      if (_picking)
-                        SizedBox(
-                          width: 34,
-                          height: 34,
-                          child: CircularProgressIndicator(
-                              color: AppColors.primary, strokeWidth: 2.5),
-                        )
-                      else
-                        HugeIcon(
-                            icon: HugeIcons.strokeRoundedFolderAdd,
-                            color: AppColors.primary,
-                            size: 34),
-                      const SizedBox(height: 10),
-                      Text(LibraryStrings.addFileTitle,
-                          style: TextStyle(
-                              color: AppColors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700)),
-                      const SizedBox(height: 4),
-                      Text(LibraryStrings.addFileSubtitle,
-                          style: TextStyle(
-                              color: AppColors.grey2, fontSize: 12.5)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 24),
-              if (books.isNotEmpty) ...[
-                Text(LibraryStrings.addedBooks,
-                    style: TextStyle(
-                        color: AppColors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700)),
-                const SizedBox(height: 12),
-              ],
+              Text(LibraryStrings.addedBooks,
+                  style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
             ],
           )),
         ),
-        if (books.isNotEmpty)
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            sliver: ShelfGridSliver(
-              itemCount: books.length,
-              itemBuilder: (context, i) => OwnBookSpineCover(
-                key: ValueKey(books[i].id),
-                book: books[i],
-                onTap: () => _openBook(books[i]),
-                onLongPress: () => _confirmDelete(books[i]),
-              ),
-            ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          sliver: ShelfGridSliver(
+            // Slot 0 is the "add file" tile, drawn as a book on the shelf.
+            itemCount: books.length + 1,
+            itemBuilder: (context, i) {
+              if (i == 0) {
+                return _AddBookTile(picking: _picking, onTap: _pickFile);
+              }
+              final book = books[i - 1];
+              return OwnBookSpineCover(
+                key: ValueKey(book.id),
+                book: book,
+                onTap: () => _openBook(book),
+                onLongPress: () => _confirmDelete(book),
+              );
+            },
           ),
+        ),
         SliverPadding(
           // See [WheelNavBar.clearance] — the wheel is drawn over this content.
           padding: EdgeInsets.fromLTRB(
@@ -185,4 +151,86 @@ class _OwnBooksTabState extends State<OwnBooksTab> {
       ],
     );
   }
+}
+
+/// "Add file" slot that sits on the shelf like a book: same 0.62 footprint and
+/// corner radius as [OwnBookSpineCover], flat translucent fill and a dashed
+/// outline so it reads as an empty slot rather than a real cover.
+class _AddBookTile extends StatelessWidget {
+  final bool picking;
+  final VoidCallback onTap;
+  const _AddBookTile({required this.picking, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 0.62,
+      child: GestureDetector(
+        onTap: onTap,
+        child: CustomPaint(
+          foregroundPainter: _DashedRRectPainter(color: AppColors.primary),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(3),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (picking)
+                  SizedBox(
+                    width: 26,
+                    height: 26,
+                    child: CircularProgressIndicator(
+                        color: AppColors.primary, strokeWidth: 2.5),
+                  )
+                else
+                  HugeIcon(
+                      icon: HugeIcons.strokeRoundedAdd01,
+                      color: AppColors.primary,
+                      size: 30),
+                const SizedBox(height: 8),
+                Text(
+                  LibraryStrings.addFileTitle,
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  final Color color;
+  const _DashedRRectPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(3)));
+    for (final metric in path.computeMetrics()) {
+      for (double d = 0; d < metric.length; d += 9) {
+        canvas.drawPath(metric.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedRRectPainter old) => old.color != color;
 }

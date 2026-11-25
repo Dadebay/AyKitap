@@ -13,7 +13,7 @@ extension ReaderProviderChapters on ReaderProvider {
   EpubChapter? get previousChapter => _adjacentChapter(-1);
 
   EpubChapter? _adjacentChapter(int direction) {
-    if (_currentTocHref.isEmpty || _chapters.isEmpty) return null;
+    if (_chapters.isEmpty) return null;
     final ordered = <EpubChapter>[];
     void collect(List<EpubChapter> chapters) {
       for (final chapter in chapters) {
@@ -25,7 +25,29 @@ extension ReaderProviderChapters on ReaderProvider {
     collect(_chapters);
     final currentKey = _tocKey(_currentTocHref);
     final index = ordered.indexWhere((c) => _tocKey(c.href) == currentKey);
-    if (index < 0) return null;
+    if (index < 0) {
+      // A cover or front-matter spine file may precede the first TOC entry.
+      // Use the EPUB's spine order to find the next listed chapter instead
+      // of leaving the button disabled on those pages.
+      final currentSpineIndex = _currentSpineIndex;
+      if (currentSpineIndex == null) return null;
+      if (direction > 0) {
+        for (final chapter in ordered) {
+          final chapterIndex = chapter.spineIndex;
+          if (chapterIndex != null && chapterIndex >= currentSpineIndex) {
+            return chapter;
+          }
+        }
+      } else {
+        for (final chapter in ordered.reversed) {
+          final chapterIndex = chapter.spineIndex;
+          if (chapterIndex != null && chapterIndex < currentSpineIndex) {
+            return chapter;
+          }
+        }
+      }
+      return null;
+    }
     for (var i = index + direction;
         i >= 0 && i < ordered.length;
         i += direction) {

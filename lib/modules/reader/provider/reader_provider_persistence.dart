@@ -36,8 +36,11 @@ extension ReaderProviderPersistence on ReaderProvider {
       }
       // Same debounce as the local save, so the server sees the position the
       // user actually settled on rather than every intermediate relocation.
-      ReadingProgressReporter.instance
-          .report(bookId: _bookId!, fraction: _progress);
+      final catalogueBookId = _catalogueBookId;
+      if (catalogueBookId != null) {
+        ReadingProgressReporter.instance
+            .report(bookId: catalogueBookId, fraction: _progress);
+      }
       log('💾 Progress saved: ${(_progress * 100).toStringAsFixed(1)}%');
     } catch (e) {
       log('❌ Save progress error: $e');
@@ -61,7 +64,9 @@ extension ReaderProviderPersistence on ReaderProvider {
     // Clear the report throttle too: reopening this book should re-sync its
     // position on the first save rather than being de-duped against what a
     // previous session already sent.
-    if (_bookId != null) ReadingProgressReporter.instance.forget(_bookId!);
+    if (_catalogueBookId != null) {
+      ReadingProgressReporter.instance.forget(_catalogueBookId!);
+    }
     _currentPage = 0;
     _totalPages = 0;
     _lastRelocationAt = null;
@@ -77,6 +82,8 @@ extension ReaderProviderPersistence on ReaderProvider {
     _selectedCfi = null;
     _selectionRect = null;
     _chapters = [];
+    _currentSpineIndex = null;
+    _catalogueBookId = null;
     _notify();
     _updateProgressSnapshot();
   }

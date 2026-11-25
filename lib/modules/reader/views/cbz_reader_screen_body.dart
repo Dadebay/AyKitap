@@ -50,26 +50,27 @@ extension _CbzReaderScreenBody on _CbzReaderScreenState {
                   )),
             ),
 
-          if (widget.realBookId != null &&
-              _totalPages > 0 &&
+          if (_totalPages > 0 &&
               _currentPage >= _totalPages - 1 &&
-              !_isLoading)
+              !_isLoading &&
+              _error == null)
             Positioned(
+              bottom: _showControls ? 142 : 54,
               left: 0,
               right: 0,
-              bottom: _showControls ? 142 : 54,
-              child: NextBookOffer(
-                finishedBookId: widget.realBookId!,
-                foreground: _darkGutter ? Colors.white : Colors.black87,
-                background: bg,
-                onOpen: (book) async {
-                  await _saveProgress();
-                  if (!context.mounted) return;
-                  Navigator.of(context).pushReplacement(MaterialPageRoute(
-                    builder: (_) => CatalogBookDetailScreen(
-                        bookId: book.id, offlineBook: book),
-                  ));
-                },
+              child: ReaderCompletionCard(
+                onHome: () => leaveFinishedReader(
+                  context,
+                  saveProgress: _saveProgress,
+                  openShelf: false,
+                  isLocalBook: widget.realBookId == null,
+                ),
+                onShelf: () => leaveFinishedReader(
+                  context,
+                  saveProgress: _saveProgress,
+                  openShelf: true,
+                  isLocalBook: widget.realBookId == null,
+                ),
               ),
             ),
 
@@ -186,7 +187,7 @@ extension _CbzReaderScreenBody on _CbzReaderScreenState {
 
           // ── First-open "which way do pages move" hint ──────────────────
           const SnowfallPause(),
-          SecureReaderScope(bookId: _bookId),
+          SecureReaderScope(bookId: widget.realBookId),
           ReaderScrollHint(
             kind: 'cbz',
             enabled: !_isLoading && _error == null,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/localization/strings/home_strings.dart';
@@ -22,116 +23,132 @@ class DailyReadingGoalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final goal = context.watch<DailyReadingGoalService>();
     final streakDays = context.watch<StreakService>().currentStreak;
+    const target = DailyReadingGoalService.targetSeconds ~/ 60;
     final minutes = goal.secondsToday ~/ 60;
+    final done = goal.completed;
+    final radius = BorderRadius.circular(12);
+    final label = done
+        ? HomeStrings.dailyReadingGoalDone
+        : HomeStrings.dailyReadingGoalLabel;
+
+    // A slim pill that fills from the left like a volume / brightness
+    // slider: the fill is the day's progress, the text sits on top of it.
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+      padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
       child: Material(
-        color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: AppColors.border),
-        ),
+        color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: radius,
           onTap: () => _continue(context),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 11, 12, 10),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 34,
-                      height: 34,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CircularProgressIndicator(
-                            value: goal.progress,
-                            strokeWidth: 2.5,
-                            backgroundColor: AppColors.border,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                                AppColors.primary),
+          child: Container(
+            height: 48,
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              color: AppColors.surface,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween<double>(begin: 0, end: goal.progress),
+                      duration: AppMotion.reduceMotion(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 450),
+                      curve: Curves.easeOutCubic,
+                      builder: (context, progress, _) => Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: progress,
+                          heightFactor: 1,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [
+                                  AppColors.primary.withValues(alpha: 0.30),
+                                  AppColors.primary.withValues(alpha: 0.55),
+                                ],
+                              ),
+                            ),
                           ),
-                          Icon(
-                            goal.completed
-                                ? Icons.check_rounded
-                                : Icons.menu_book_rounded,
-                            size: 16,
-                            color: AppColors.primary,
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  ),
+                  Positioned.fill(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
                         children: [
+                          // Flat tinted badge instead of a bare glyph, so the
+                          // icon reads as part of the card.
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: AppColors.primary.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: done
+                                    ? HugeIcons.strokeRoundedTick02
+                                    : HugeIcons.strokeRoundedTarget01,
+                                size: 17,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textHeightBehavior: const TextHeightBehavior(
+                                applyHeightToFirstAscent: false,
+                                applyHeightToLastDescent: false,
+                              ),
+                              style: TextStyle(
+                                color: AppColors.white,
+                                height: 1.0,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Text(
-                            goal.completed
-                                ? HomeStrings.dailyReadingGoalDone
-                                : HomeStrings.dailyReadingGoalLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            '$minutes ${HomeStrings.minutesShort} / $target ${HomeStrings.minutesShort}',
+                            style: TextStyle(
+                              color: AppColors.grey1,
+                              height: 1.0,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Icon(Icons.local_fire_department_rounded,
+                              size: 16, color: AppColors.primary),
+                          const SizedBox(width: 2),
+                          Text(
+                            '$streakDays',
                             style: TextStyle(
                               color: AppColors.white,
-                              fontSize: 13,
+                              height: 1.0,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '$minutes / ${DailyReadingGoalService.targetSeconds ~/ 60} ${HomeStrings.minutesShort}',
-                            style: TextStyle(
-                              color: AppColors.grey2,
-                              fontSize: 12,
-                            ),
-                          ),
                         ],
                       ),
                     ),
-                    Container(
-                      height: 24,
-                      width: 1,
-                      color: AppColors.border,
-                    ),
-                    const SizedBox(width: 11),
-                    Icon(Icons.local_fire_department_rounded,
-                        size: 15, color: AppColors.primary),
-                    const SizedBox(width: 3),
-                    Text('$streakDays ${HomeStrings.daysShort}',
-                        style: TextStyle(
-                            color: AppColors.grey1,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(width: 6),
-                    Icon(Icons.chevron_right_rounded,
-                        color: AppColors.grey2, size: 18),
-                  ],
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 11),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: 0, end: goal.progress),
-                  duration: AppMotion.reduceMotion(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 450),
-                  curve: Curves.easeOutCubic,
-                  builder: (context, progress, _) => ClipRRect(
-                    borderRadius: BorderRadius.circular(3),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 4,
-                      backgroundColor: AppColors.border,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(AppColors.primary),
-                    ),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

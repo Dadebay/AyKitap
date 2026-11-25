@@ -1,23 +1,23 @@
-# Session Snapshot — 2026-11-19 11:14
+# Session Snapshot — 2026-11-25 05:38
 
 ## Files Changed
-- .claude/sessions/.claude-md-validated-2026-11-10
-- .claude/sessions/.claude-md-validated-2026-11-13
-- .claude/sessions/.claude-md-validated-2026-11-15
-- .claude/sessions/.ghost-checked-20261110
-- .claude/sessions/.ghost-checked-20261113
-- .claude/sessions/.ghost-checked-20261115
-- .claude/sessions/.notification-shown-2026-11-10
-- .claude/sessions/.snapshot-injected-2026-11-10
-- .claude/sessions/.snapshot-injected-2026-11-13
-- .claude/sessions/.snapshot-injected-2026-11-15
+- .claude/sessions/snapshot.md
+- .claude/sessions/token-log.md
+- .Codex/completions/2026-11-19-finished-book-category-recommendations.md
+- ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+- lib/core/localization/strings/home_strings.dart
+- lib/core/localization/strings/reader_strings.dart
+- lib/core/models/book_detail.dart
+- lib/core/services/book_recommendation_service.dart
+- lib/modules/home/widgets/catalog_rank_shelf_card.dart
+- lib/modules/home/widgets/daily_reading_goal_card.dart
 
 ## Recent Commits
-- 94924be New year
-- b46946d Nov 9
-- df2b2a2 Book detail tablet: bigger cover, panel-less title block on darkened backdrop
-- 584bfd2 Book detail: two-column tablet layout with large cover and info panel
-- fe9a103 Book detail: readable 720dp column on tablets
+- 2f8bf96 Recommend books from finished book category
+- 7aa0d49 Show 15-minute target on existing home card
+- 9d2369a Align daily reading goal with 15-minute streak
+- ec77f28 Add fast EPUB chapter navigation
+- 84e114c Restore reader motion and add reading controls
 
 ## Token Estimate
 ~705 tokens in auto-loaded files

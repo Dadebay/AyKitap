@@ -25,26 +25,27 @@ extension _PdfReaderScreenBody on _PdfReaderScreenState {
               child: ReaderPageViewport(
                   child: _buildPageLayer(bg, isDarkSurface, nightMode))),
 
-          if (widget.realBookId != null &&
-              _totalPages > 0 &&
+          if (_totalPages > 0 &&
               _currentPage >= _totalPages - 1 &&
-              !_isLoading)
+              !_isLoading &&
+              _error == null)
             Positioned(
+              bottom: _showControls ? 142 : 54,
               left: 0,
               right: 0,
-              bottom: _showControls ? 142 : 54,
-              child: NextBookOffer(
-                finishedBookId: widget.realBookId!,
-                foreground: isDarkSurface ? Colors.white : Colors.black87,
-                background: bg,
-                onOpen: (book) async {
-                  await _saveProgress();
-                  if (!context.mounted) return;
-                  Navigator.of(context).pushReplacement(MaterialPageRoute(
-                    builder: (_) => CatalogBookDetailScreen(
-                        bookId: book.id, offlineBook: book),
-                  ));
-                },
+              child: ReaderCompletionCard(
+                onHome: () => leaveFinishedReader(
+                  context,
+                  saveProgress: _saveProgress,
+                  openShelf: false,
+                  isLocalBook: widget.realBookId == null,
+                ),
+                onShelf: () => leaveFinishedReader(
+                  context,
+                  saveProgress: _saveProgress,
+                  openShelf: true,
+                  isLocalBook: widget.realBookId == null,
+                ),
               ),
             ),
 
@@ -133,7 +134,7 @@ extension _PdfReaderScreenBody on _PdfReaderScreenState {
 
           // ── First-open "which way do pages move" hint ──────────────────
           const SnowfallPause(),
-          SecureReaderScope(bookId: _bookId),
+          SecureReaderScope(bookId: widget.realBookId),
           ReaderScrollHint(
             kind: 'pdf',
             enabled: !_isLoading && _error == null,

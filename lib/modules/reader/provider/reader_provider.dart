@@ -129,6 +129,7 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
   List<EpubChapter> _chapters = [];
   String _currentHref = '';
   String _currentTocHref = '';
+  int? _currentSpineIndex;
 
   // ── UI state (see reader_provider_ui_actions.dart) ──────────────────────
   bool _showControls = true;
@@ -169,6 +170,7 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   // ── Book info (see reader_provider_lifecycle.dart / _persistence.dart) ──
   int? _bookId;
+  int? _catalogueBookId;
   String _bookTitle = '';
   Timer? _saveTimer;
   String _savedCfi = '';

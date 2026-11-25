@@ -12,6 +12,9 @@ class EpubChapter {
   final String href;
   final String id;
 
+  /// Reading-order index of the spine file containing this TOC entry.
+  final int? spineIndex;
+
   /// The subchapters of the chapteri
   final List<EpubChapter> subitems;
 
@@ -19,6 +22,7 @@ class EpubChapter {
     required this.title,
     required this.href,
     required this.id,
+    this.spineIndex,
     required this.subitems,
   });
   factory EpubChapter.fromJson(Map<String, dynamic> json) =>

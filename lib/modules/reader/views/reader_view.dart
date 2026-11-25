@@ -15,13 +15,13 @@ import '../../../core/localization/strings/reader_strings.dart';
 import '../../../core/services/notes_store.dart';
 import '../../../core/theme/highlight_colors.dart';
 import '../../../core/widgets/app_snackbar.dart';
-import '../../book_detail/catalog_book_detail_screen.dart';
 import '../../profile/widgets/edit_note_sheet.dart';
 import '../provider/reader_provider.dart';
 import '../utils/eye_care.dart';
 import '../utils/google_translate_launcher.dart';
 import '../utils/pdf_book_opener.dart';
 import '../utils/reader_orientation.dart';
+import '../utils/reader_completion_navigation.dart';
 import '../utils/reader_tap_gate.dart';
 import '../utils/reader_volume_keys.dart';
 import '../widgets/book_opening_overlay.dart';
@@ -29,6 +29,7 @@ import '../widgets/bookmarks_sheet.dart';
 import '../widgets/chapter_list_sheet.dart';
 import '../widgets/epub_error_view.dart';
 import '../widgets/reader_bottom_bar.dart';
+import '../widgets/reader_completion_card.dart';
 import '../widgets/reader_brightness_edge_gesture.dart';
 import '../widgets/reader_chapter_edge_gesture.dart';
 import '../widgets/reader_page_viewport.dart';
@@ -38,7 +39,6 @@ import '../widgets/secure_reader_scope.dart';
 import '../widgets/reader_settings_sheet.dart';
 import '../widgets/reader_top_bar.dart';
 import '../widgets/search_sheet.dart';
-import '../widgets/next_book_offer.dart';
 import '../widgets/selection_toolbar.dart';
 import 'pdf_reader_screen.dart';
 
@@ -148,9 +148,11 @@ class _ReaderScreenState extends State<ReaderScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     enableReaderLandscape();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context
-          .read<ReaderProvider>()
-          .initialize(bookId: widget.bookId, bookTitle: widget.bookTitle);
+      context.read<ReaderProvider>().initialize(
+            bookId: widget.bookId,
+            bookTitle: widget.bookTitle,
+            catalogueBookId: widget.realBookId,
+          );
     });
   }
 

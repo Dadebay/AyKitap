@@ -131,8 +131,8 @@ class CatalogRankShelfCard extends StatelessWidget {
           Flexible(
             fit: fillHeight ? FlexFit.tight : FlexFit.loose,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                  isTablet ? 18 : 12, 16, isTablet ? 18 : 12, isTablet ? 22 : 16),
+              padding: EdgeInsets.fromLTRB(isTablet ? 18 : 12, 16,
+                  isTablet ? 18 : 12, isTablet ? 22 : 16),
               child: Column(
                 children: [
                   for (int i = 0; i < top.length; i++) ...[
@@ -141,7 +141,8 @@ class CatalogRankShelfCard extends StatelessWidget {
                         book: top[i],
                         collectionId: collection.id,
                         large: isTablet),
-                    if (i != top.length - 1) SizedBox(height: isTablet ? 18 : 12),
+                    if (i != top.length - 1)
+                      SizedBox(height: isTablet ? 18 : 12),
                   ],
                   // Fills whatever slack space is left when the card is
                   // stretched to match a taller sibling in its shelf row

@@ -7,14 +7,20 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../support/fake_dio_adapter.dart';
 
 EpubChapter _chapter(String title, String href,
-        {List<EpubChapter> subitems = const []}) =>
-    EpubChapter(title: title, href: href, id: '', subitems: subitems);
+        {int? spineIndex, List<EpubChapter> subitems = const []}) =>
+    EpubChapter(
+        title: title,
+        href: href,
+        id: '',
+        spineIndex: spineIndex,
+        subitems: subitems);
 
-EpubLocation _location(String tocHref) => EpubLocation(
+EpubLocation _location(String tocHref, {int? spineIndex}) => EpubLocation(
       startCfi: 'epubcfi(/6/4)',
       endCfi: 'epubcfi(/6/4)',
       href: tocHref.split('#').first,
       tocHref: tocHref,
+      spineIndex: spineIndex,
       progress: 0.2,
     );
 
@@ -67,6 +73,32 @@ void main() {
     expect(provider.nextChapter, same(second));
     provider.onRelocated(_location('chapters.xhtml#two'));
     expect(provider.nextChapter, isNull);
+
+    await provider.saveAndClose();
+    provider.dispose();
+  });
+
+  test('next chapter works from an unlisted cover or front-matter file',
+      () async {
+    final provider = ReaderProvider();
+    await provider.initialize(bookId: 4403, bookTitle: 'Test');
+    final prologue = _chapter('Prologue', 'ch1-4.xhtml#id1', spineIndex: 5);
+    final first = _chapter('Chapter 1', 'ch1-5.xhtml#id2', spineIndex: 6);
+    provider.onChaptersLoaded([prologue, first]);
+
+    provider.onRelocated(_location('cover.xhtml', spineIndex: 0));
+    expect(provider.nextChapter, same(prologue));
+    expect(provider.previousChapter, isNull);
+
+    provider.onRelocated(_location('ch1-2.xhtml', spineIndex: 3));
+    expect(provider.nextChapter, same(prologue));
+
+    provider.onRelocated(_location('ch1-4.xhtml#id1', spineIndex: 5));
+    expect(provider.nextChapter, same(first));
+
+    provider.onRelocated(_location('after.xhtml', spineIndex: 7));
+    expect(provider.nextChapter, isNull);
+    expect(provider.previousChapter, same(first));
 
     await provider.saveAndClose();
     provider.dispose();

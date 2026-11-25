@@ -30,6 +30,10 @@ class EpubLocation {
   /// entries, or when the position sits ahead of the first one.
   String? tocHref;
 
+  /// Reading-order index of the current spine file, including unlisted
+  /// cover and front-matter files.
+  int? spineIndex;
+
   /// Progress percentage of location, value between 0.0 and 1.0
   double progress;
 
@@ -59,6 +63,7 @@ class EpubLocation {
     this.endXpath,
     this.href,
     this.tocHref,
+    this.spineIndex,
     required this.progress,
     this.page = 0,
     this.totalPages = 0,

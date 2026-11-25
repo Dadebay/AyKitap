@@ -66,10 +66,9 @@ class RankedListTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis),
                     const SizedBox(height: 3),
                     Text(book.authorNames,
-                        style:
-                            TextStyle(
-                                color: AppColors.grey2,
-                                fontSize: large ? 14.5 : 12.5),
+                        style: TextStyle(
+                            color: AppColors.grey2,
+                            fontSize: large ? 14.5 : 12.5),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis),
                     if (book.pageCount != null) ...[

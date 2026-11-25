@@ -145,7 +145,7 @@ extension _ReaderViewBody on _ReaderScreenState {
 
             // ── First-open "which way do pages move" hint ───────────────
             const SnowfallPause(),
-            SecureReaderScope(bookId: widget.bookId),
+            SecureReaderScope(bookId: widget.realBookId),
             ReaderScrollHint(
               kind: 'epub',
               enabled: !_showLoadingOverlay &&

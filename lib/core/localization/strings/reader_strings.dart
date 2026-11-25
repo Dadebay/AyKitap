@@ -77,6 +77,23 @@ class ReaderStrings {
       ru: 'Книга открывается...',
       tr: 'Kitap açılıyor...',
       en: 'Opening the book...');
+  static String get completionTitle => t(
+      tk: 'Gutlaýarys! Kitaby tamamladyňyz',
+      ru: 'Поздравляем! Вы дочитали книгу',
+      tr: 'Tebrikler! Kitabı bitirdiniz',
+      en: 'Congratulations! You finished the book');
+  static String get completionSubtitle => t(
+      tk: 'Okan ýeriňiz ýatda saklandy. Indiki kitaba geçmäge taýynmy?',
+      ru: 'Место чтения сохранено. Готовы к следующей книге?',
+      tr: 'Okuma konumun kaydedildi. Sıradaki kitaba hazır mısın?',
+      en: 'Your place is saved. Ready for the next book?');
+  static String get completionHome =>
+      t(tk: 'Baş sahypa', ru: 'Главная', tr: 'Ana sayfa', en: 'Home');
+  static String get completionShelf => t(
+      tk: 'Kitap tekjäm',
+      ru: 'Моя библиотека',
+      tr: 'Kitaplığım',
+      en: 'My bookshelf');
   static String get copiedMessage =>
       t(tk: 'Kopyalandy', ru: 'Скопировано', tr: 'Kopyalandı', en: 'Copied');
   static String get epubOpenError => t(

@@ -143,6 +143,7 @@ extension ReaderProviderCallbacks on ReaderProvider {
     // Older payloads (and books whose files hold no anchored TOC entries) carry
     // no tocHref; the file is then the whole answer.
     _currentTocHref = location.tocHref ?? _currentHref;
+    _currentSpineIndex = location.spineIndex;
     _onPageChanged(location.page, location.totalPages);
     _updateProgressSnapshot();
     if (kDebugMode) {

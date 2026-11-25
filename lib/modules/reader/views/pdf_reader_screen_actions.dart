@@ -16,10 +16,9 @@ extension _PdfReaderScreenActions on _PdfReaderScreenState {
     if (_totalPages > 0) {
       final fraction = (_currentPage + 1) / _totalPages;
       await prefs.setDouble('book_${_bookId}_progress', fraction);
-      // `widget.bookId`, not `_bookId`: the latter falls back to a hashed
-      // file path for a user's own imported book, which has no catalogue row
-      // to report against.
-      final catalogueId = widget.bookId;
+      // Only a real catalogue id has a matching server row. Imported files
+      // still save their page locally under _bookId.
+      final catalogueId = widget.realBookId;
       if (catalogueId != null) {
         ReadingProgressReporter.instance
             .report(bookId: catalogueId, fraction: fraction);

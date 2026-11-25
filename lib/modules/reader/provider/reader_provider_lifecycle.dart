@@ -15,8 +15,13 @@ extension ReaderProviderLifecycle on ReaderProvider {
   // Init
   // ─────────────────────────────────────────────────────────────────────────
 
-  Future<void> initialize({required int bookId, String bookTitle = ''}) async {
+  Future<void> initialize({
+    required int bookId,
+    String bookTitle = '',
+    int? catalogueBookId,
+  }) async {
     _bookId = bookId;
+    _catalogueBookId = catalogueBookId;
     _bookTitle = bookTitle;
     _isLoading = true;
     _loadFailed = false;

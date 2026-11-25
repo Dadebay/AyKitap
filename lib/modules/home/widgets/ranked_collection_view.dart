@@ -82,7 +82,8 @@ class RankedCollectionView extends StatelessWidget {
                 itemCount: books.length,
                 itemBuilder: (context, i) => StaggerFadeIn(
                   index: i ~/ 2,
-                  child: RankedListTile(rank: i + 1, book: books[i], large: true),
+                  child:
+                      RankedListTile(rank: i + 1, book: books[i], large: true),
                 ),
               ),
             )

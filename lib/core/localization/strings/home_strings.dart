@@ -10,7 +10,7 @@ class HomeStrings {
       tr: 'Bugün 15 dakika oku',
       en: 'Read for 15 minutes today');
   static String get dailyReadingGoalLabel => t(
-      tk: 'Şu günki okalyş',
+      tk: 'Günüň maksady',
       ru: 'Чтение сегодня',
       tr: 'Bugünkü okuma',
       en: 'Today’s reading');
@@ -20,10 +20,30 @@ class HomeStrings {
       tr: 'Kısa bir okuma bile ilerlemedir',
       en: 'Even a short read moves you forward');
   static String get dailyReadingGoalDone => t(
-      tk: 'Şu günki maksadyňa ýetdiň!',
+      tk: 'Günüň maksady ýerine ýetdi!',
       ru: 'Цель на сегодня достигнута!',
       tr: 'Bugünkü hedefine ulaştın!',
       en: 'You reached today’s goal!');
+  static String get dailyReadingGoalKicker => t(
+      tk: 'GÜNLÜK MAKSAT',
+      ru: 'ЦЕЛЬ ДНЯ',
+      tr: 'GÜNLÜK HEDEF',
+      en: 'DAILY GOAL');
+  static String dailyReadingGoalLeft(int minutes) => t(
+      tk: '$minutes min galdy',
+      ru: 'Осталось $minutes мин',
+      tr: '$minutes dk kaldı',
+      en: '$minutes min left');
+  static String get dailyReadingGoalKeepGoing => t(
+      tk: 'Dowam et, azajyk galdy',
+      ru: 'Продолжайте, осталось немного',
+      tr: 'Devam et, az kaldı',
+      en: 'Keep going, almost there');
+  static String get dailyReadingGoalStart => t(
+      tk: 'Şu gün 15 minut oka',
+      ru: 'Прочитайте 15 минут сегодня',
+      tr: 'Bugün 15 dakika oku',
+      en: 'Read for 15 minutes today');
   static String get minutesShort =>
       t(tk: 'min', ru: 'мин', tr: 'dk', en: 'min');
   static String get daysShort => t(tk: 'gün', ru: 'дн.', tr: 'gün', en: 'days');
