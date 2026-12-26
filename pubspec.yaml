@@ -1,7 +1,7 @@
 name: aykitap
 description: "Aykitap - E-book reading application"
 publish_to: "none"
-version: 1.1.8+20
+version: 2.0.4+26
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
@@ -20,6 +20,8 @@ dependencies:
   http: ^1.2.2
 
   #==================== UI & UX ====================#
+  # Keep the UI package used by the app's dual Material theme explicit.
+  material_ui: 1.11.0
   flutter_svg: ^2.0.12
   shimmer: ^3.0.0
   cached_network_image: ^3.3.1
@@ -39,6 +41,7 @@ dependencies:
   share_plus: ^10.1.4
   archive: ^4.0.9
   crypto: ^3.0.7
+  uuid: 4.6.0
   intl: ^0.20.2
   connectivity_plus: ^7.1.1
   url_launcher: ^6.3.1
@@ -108,6 +111,7 @@ dependencies:
   no_screenshot: ^2.0.1
 
 dev_dependencies:
+  connectivity_plus_platform_interface: 2.1.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0

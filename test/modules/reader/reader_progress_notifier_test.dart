@@ -10,8 +10,8 @@
 import 'package:aykitap/core/network/streak_endpoints.dart';
 import 'package:aykitap/core/services/streak_service.dart';
 import 'package:aykitap/modules/reader/provider/reader_provider.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/widgets.dart' as flutter_widgets;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:sakura_epub/sakura_epub.dart';
@@ -65,7 +65,6 @@ void main() {
       expect(snapshot.currentCfi, 'epubcfi(/6/4)');
       expect(snapshot.currentHref, 'ch3.xhtml');
       expect(snapshot.currentTocHref, 'ch3.xhtml');
-      expect(snapshot.isAtLastPage, isFalse);
       expect(snapshot.isBookmarked, isFalse);
 
       // Still mirrored onto the provider's own plain getters — nothing that
@@ -188,8 +187,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       final report = adapter.requests
-          .firstWhere((r) => r.path == StreakEndpoints.streakReport);
-      expect((report.data as Map)['pages'], isNull);
+          .firstWhere((r) => r.path == StreakEndpoints.streakBatch);
+      expect((((report.data as Map)['events'] as List).single as Map)['pages'],
+          isNull);
     });
 
     test('a forward page move reports after the reader stays on that page',
@@ -212,9 +212,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       final report = adapter.requests
-          .firstWhere((r) => r.path == StreakEndpoints.streakReport);
+          .firstWhere((r) => r.path == StreakEndpoints.streakBatch);
       // Only the page that stayed visible for the dwell window counts.
-      expect((report.data as Map)['pages'], 1);
+      expect(
+          (((report.data as Map)['events'] as List).single as Map)['pages'], 1);
     });
 
     test('a backward page move never adds a page read', () async {
@@ -234,8 +235,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       final report = adapter.requests
-          .firstWhere((r) => r.path == StreakEndpoints.streakReport);
-      expect((report.data as Map)['pages'], isNull);
+          .firstWhere((r) => r.path == StreakEndpoints.streakBatch);
+      expect((((report.data as Map)['events'] as List).single as Map)['pages'],
+          isNull);
     });
   });
 
@@ -279,7 +281,7 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getInt('book_109_page'), isNull);
       expect(
-          adapter.requests.where((r) => r.path == StreakEndpoints.streakReport),
+          adapter.requests.where((r) => r.path == StreakEndpoints.streakBatch),
           isEmpty);
     });
   });

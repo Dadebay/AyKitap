@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
@@ -8,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import '../utils/stable_hash.dart';
 import 'book_download_service.dart';
 import 'cover_image_cache_manager.dart';
+import 'downloaded_books_store.dart';
 import 'downloaded_files_store.dart';
 import 'own_books_store.dart';
 
@@ -27,6 +29,38 @@ class StorageCleaner {
   /// Must match the folder [PdfReflowService] currently writes to
   /// (`pdf_reflow/v4/...`); every other version folder is stale.
   static const _currentReflowVersion = 'v4';
+
+  /// Removes a catalogue download and its derived files, including an
+  /// in-progress download that would otherwise write the book back to disk.
+  /// Returns the space freed from the book storage folders.
+  ///
+  /// [coverUrl] (the resolved, absolute URL the cover was loaded from) also
+  /// drops that book's cover from the disk and memory image caches.
+  static Future<int> removeDownloadedBook(int bookId,
+      {String? coverUrl}) async {
+    await BookDownloadService.instance.cancelAndWait(bookId);
+    final before = await usedBytes();
+    await DownloadedFilesStore.instance.removeBook(bookId);
+    await DownloadedBooksStore.instance.remove(bookId);
+    await sweepOrphans();
+    await removeCover(coverUrl);
+    final freed = before - await usedBytes();
+    return freed < 0 ? 0 : freed;
+  }
+
+  /// Evicts one cover from the catalogue cover cache (disk) and Flutter's
+  /// in-memory image cache. Never throws; a cover that is still on screen
+  /// elsewhere is simply fetched again.
+  static Future<void> removeCover(String? coverUrl) async {
+    if (coverUrl == null || coverUrl.isEmpty) return;
+    try {
+      await CoverImageCacheManager.instance.removeFile(coverUrl);
+      await CachedNetworkImage.evictFromCache(coverUrl,
+          cacheManager: CoverImageCacheManager.instance);
+    } catch (e) {
+      if (kDebugMode) debugPrint('🧹 removeCover failed: $e');
+    }
+  }
 
   /// Bytes the book-related folders occupy right now.
   static Future<int> usedBytes() async {

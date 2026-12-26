@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
+
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:material_ui/material_ui.dart';
 import 'package:sakura_epub/sakura_epub.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../../core/layout/window_size_class.dart';
 import '../../../core/models/bookmark.dart';
 import '../../../core/models/reading_note.dart';
@@ -23,15 +25,15 @@ import 'reader_progress_snapshot.dart';
 export 'reader_enums.dart';
 export 'reader_progress_snapshot.dart';
 
-part 'reader_provider_lifecycle.dart';
-part 'reader_provider_chapters.dart';
-part 'reader_provider_callbacks.dart';
-part 'reader_provider_ui_actions.dart';
 part 'reader_provider_appearance.dart';
-part 'reader_provider_theme_css.dart';
 part 'reader_provider_bookmarks.dart';
-part 'reader_provider_persistence.dart';
+part 'reader_provider_callbacks.dart';
+part 'reader_provider_chapters.dart';
 part 'reader_provider_layout.dart';
+part 'reader_provider_lifecycle.dart';
+part 'reader_provider_persistence.dart';
+part 'reader_provider_theme_css.dart';
+part 'reader_provider_ui_actions.dart';
 
 /// Drives one open EPUB (TZ §12): the WebView bridge in [epubController],
 /// reading position/progress, chapters/TOC, highlights, appearance settings
@@ -58,7 +60,6 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
   int _totalPages = 0;
   double _progress = 0.0;
   String _currentCfi = '';
-  bool _isAtLastPage = false;
 
   /// When the book last actually moved. Read by [ReaderTapGate] to tell a
   /// scroll or page turn apart from a tap — the WebView's own touch
@@ -104,8 +105,7 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// [ReaderProgressSnapshot]) on every relocation, separately from this
   /// provider's own [notifyListeners] — see reader_provider_callbacks.dart's
   /// `_updateProgressSnapshot` for why.
-  final ValueNotifier<ReaderProgressSnapshot> _progressNotifier =
-      ValueNotifier(const ReaderProgressSnapshot());
+  final ValueNotifier<ReaderProgressSnapshot> _progressNotifier = ValueNotifier(const ReaderProgressSnapshot());
 
   // ── Loading state (see reader_provider_lifecycle.dart) ──────────────────
   /// Whether `initialize` has finished reading this book's saved position,
@@ -186,8 +186,7 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
   // Changed from the notification panel rather than the settings sheet's
   // slider — routed into the same setter, so it is applied and saved
   // identically. See [ReaderBrightnessController].
-  late final ReaderBrightnessController _brightnessController =
-      ReaderBrightnessController(onExternalChange: (value) {
+  late final ReaderBrightnessController _brightnessController = ReaderBrightnessController(onExternalChange: (value) {
     if (_autoBrightness) {
       _brightness = value;
       _notify();
@@ -211,8 +210,7 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// noise. Only `paused` (genuinely backgrounded) and `resumed` toggle it.
   /// Body lives in reader_provider_lifecycle.dart.
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-      _handleAppLifecycleState(state);
+  void didChangeAppLifecycleState(AppLifecycleState state) => _handleAppLifecycleState(state);
 
   @override
   void dispose() {

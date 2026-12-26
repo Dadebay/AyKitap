@@ -20,8 +20,8 @@ extension _ReaderViewNotes on _ReaderScreenState {
   Future<void> _addNote(BuildContext context, ReaderProvider provider) async {
     final text = provider.selectedText;
     final cfi = provider.selectedCfi;
-    provider.clearSelection();
     if (text.isEmpty) return;
+    final pageCfi = provider.currentCfi.isNotEmpty ? provider.currentCfi : cfi;
 
     final draft = await showModalBottomSheet<NoteDraft>(
       context: context,
@@ -34,36 +34,54 @@ extension _ReaderViewNotes on _ReaderScreenState {
         subtitle: ReaderNotesStrings.addNoteSubtitle,
       ),
     );
-    if (draft == null || draft.text.isEmpty) return;
-
-    final si = _bookSeedIndex;
+    if (!context.mounted) return;
+    // Let the selection guard survive at least until the sheet takes focus.
+    // Android may still clear the WebView selection when its keyboard opens.
+    provider.clearSelection();
     try {
-      await NotesStore.instance.add(
-        text: draft.text,
-        bookId: widget.bookId,
-        bookSeed: si?.$1,
-        bookIndex: si?.$2,
-        bookTitle: widget.bookTitle,
-        colorValue: draft.colorValue,
-        cfi: cfi,
-        realBookId: widget.realBookId,
-        snippet: text,
-      );
-    } catch (_) {
-      if (context.mounted) {
-        _showSnack(context, ReaderNotesStrings.noteSaveFailedMessage,
-            isError: true);
-      }
-      return;
-    }
-    if (cfi != null && cfi.isNotEmpty) {
-      provider.epubController.addHighlight(
+      if (draft == null || draft.text.isEmpty) return;
+
+      final si = _bookSeedIndex;
+      try {
+        await NotesStore.instance.add(
+          text: draft.text,
+          bookId: widget.bookId,
+          bookSeed: si?.$1,
+          bookIndex: si?.$2,
+          bookTitle: widget.bookTitle,
+          colorValue: draft.colorValue,
           cfi: cfi,
-          color: Color(draft.colorValue),
-          opacity: HighlightColors.highlightOpacity);
-    }
-    if (context.mounted) {
-      _showSnack(context, ReaderNotesStrings.noteSavedMessage);
+          realBookId: widget.realBookId,
+          snippet: text,
+        );
+      } catch (_) {
+        if (context.mounted) {
+          _showSnack(context, ReaderNotesStrings.noteSaveFailedMessage,
+              isError: true);
+        }
+        return;
+      }
+      if (cfi != null && cfi.isNotEmpty) {
+        provider.epubController.addHighlight(
+            cfi: cfi,
+            color: Color(draft.colorValue),
+            opacity: HighlightColors.highlightOpacity);
+      }
+      if (context.mounted) {
+        _showSnack(context, ReaderNotesStrings.noteSavedMessage);
+      }
+    } finally {
+      // Keyboard/focus reflow or painting the highlight can redisplay another
+      // EPUB column. After the sheet closes, restore the page being annotated
+      // if it moved. Cancel and save failures must preserve the page too.
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (context.mounted &&
+          pageCfi != null &&
+          pageCfi.isNotEmpty &&
+          provider.epubController.isBookLoaded &&
+          provider.currentCfi != pageCfi) {
+        provider.epubController.display(cfi: pageCfi);
+      }
     }
   }
 

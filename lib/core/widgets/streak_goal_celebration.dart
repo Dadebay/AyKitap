@@ -20,17 +20,20 @@ class StreakGoalCelebration extends StatefulWidget {
   final VoidCallback onFinished;
 
   static void show(
-    BuildContext context, {
+    OverlayState overlay, {
     required int minutes,
     required int pages,
   }) {
-    final overlay = Overlay.of(context);
+    if (!overlay.mounted) return;
     late final OverlayEntry entry;
     entry = OverlayEntry(
       builder: (_) => StreakGoalCelebration(
         minutes: minutes,
         pages: pages,
-        onFinished: entry.remove,
+        onFinished: () {
+          entry.remove();
+          entry.dispose();
+        },
       ),
     );
     overlay.insert(entry);

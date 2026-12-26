@@ -103,6 +103,21 @@ extension _ProfileScreenEntries on _ProfileScreenState {
     );
   }
 
+  Widget _buildSupportEntry(BuildContext context) => AnimatedBuilder(
+        animation: SupportService.instance,
+        builder: (context, _) => ProfileEntryCard(
+          leading: Badge(
+              isLabelVisible: SupportService.instance.unreadCount > 0,
+              label: Text('${SupportService.instance.unreadCount}'),
+              child: profileIconCircle(HugeIcons.strokeRoundedMessage01)),
+          title: SupportStrings.title,
+          subtitle: SupportService.instance.unreadCount > 0
+              ? '${SupportService.instance.unreadCount}'
+              : null,
+          onTap: () => context.push(const SupportScreen()),
+        ),
+      );
+
   Widget _buildReportProblemButton(BuildContext context) {
     return ProfileEntryCard(
       leading: profileIconCircle(HugeIcons.strokeRoundedBug01),

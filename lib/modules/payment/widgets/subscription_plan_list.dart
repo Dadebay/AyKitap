@@ -69,7 +69,7 @@ class SubscriptionPlanList extends StatelessWidget {
           // independent of [bestSubscriptionPlanIndex]'s discount-based
           // default *selection*, which stays on whichever tariff is
           // actually cheapest per month.
-          best: tariff.monthCount == 3,
+          best: tariff.lengthInDays == 90,
           selected: isSelected,
           onTap: () {
             if (isSelected) return;

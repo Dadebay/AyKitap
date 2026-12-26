@@ -66,7 +66,7 @@ class _MainNavScreenState extends State<MainNavScreen>
   // *within* that space) — so the slide-in/out distance stays the true
   // window width on a wide window, not the capped content width.
   List<Widget> _buildPages() => [
-        const PhoneSafeCanvas(child: ProfileScreen()),
+        PhoneSafeCanvas(child: ProfileScreen(isActive: _selectedIndex == 0)),
         PhoneSafeCanvas(
             child:
                 LibraryScreen(initialTabIndex: widget.libraryInitialTabIndex)),
@@ -175,6 +175,11 @@ class _MainNavScreenState extends State<MainNavScreen>
       _slideDir = _circularDir(_selectedIndex, index, _pages.length);
       _selectedIndex = index;
       _visitedTabs.add(index);
+      // Reconfigure only this cached widget on a tab switch. Its State and
+      // scroll position survive, while didUpdateWidget can refresh the streak
+      // when the already-mounted profile becomes visible again.
+      _pages[0] =
+          PhoneSafeCanvas(child: ProfileScreen(isActive: _selectedIndex == 0));
     });
     _pageCtrl.forward(from: 0);
   }

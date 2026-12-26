@@ -55,11 +55,20 @@ class DioClient {
       // [ApiException] to whichever call site was awaiting it, same as
       // before — this only adds the session-recovery side effect.
       onError: (err, handler) async {
-        if (err.response?.statusCode == 401) {
-          unawaited(SessionExpiryHandler.instance.handleUnauthorized(
-            path: err.requestOptions.path,
-            host: err.requestOptions.baseUrl,
-          ));
+        final banned = isBannedAccountResponse(err);
+        if (banned || err.response?.statusCode == 401) {
+          final sentToken = err.requestOptions.headers['Authorization'];
+          final currentToken = await AuthSession.getToken();
+          // A response from a previous login must not sign out a new account.
+          if (sentToken == null || sentToken == 'Bearer $currentToken') {
+            if (banned) {
+              unawaited(SessionExpiryHandler.instance.handleBanned());
+            } else {
+              unawaited(SessionExpiryHandler.instance.handleUnauthorized(
+                  path: err.requestOptions.path,
+                  host: err.requestOptions.baseUrl));
+            }
+          }
         }
         // `ApiConfig.baseUrl` is a domain that doesn't resolve on every
         // network (see its doc comment) — on a connection failure, retry
@@ -147,3 +156,14 @@ bool shouldAttachApiLogInterceptor({
   required bool requested,
 }) =>
     isDebugMode && requested;
+
+/// Match the explicit account ban, not all 403s (subscription errors are 403 too).
+bool isBannedAccountResponse(DioException error) {
+  final body = error.response?.data;
+  if (error.response?.statusCode != 403 || body is! Map) return false;
+  final message = body['message'];
+  return (message is List ? message.join(' ') : '$message')
+      .trim()
+      .toLowerCase()
+      .contains('account is banned');
+}

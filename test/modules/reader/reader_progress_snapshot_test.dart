@@ -47,7 +47,6 @@ void main() {
       expect(a, isNot(a.copyForTest(currentTocHref: 'ch2.xhtml#a')));
       expect(a, isNot(a.copyForTest(currentChapterTitle: 'Chapter 2')));
       expect(a, isNot(a.copyForTest(currentChapterTitle: null)));
-      expect(a, isNot(a.copyForTest(isAtLastPage: true)));
       expect(a, isNot(a.copyForTest(isBookmarked: false)));
     });
 
@@ -60,7 +59,6 @@ void main() {
       expect(snapshot.currentHref, '');
       expect(snapshot.currentTocHref, '');
       expect(snapshot.currentChapterTitle, isNull);
-      expect(snapshot.isAtLastPage, isFalse);
       expect(snapshot.isBookmarked, isFalse);
     });
   });
@@ -77,7 +75,6 @@ extension _CopyForTest on ReaderProgressSnapshot {
     String? currentHref,
     String? currentTocHref,
     Object? currentChapterTitle = _unset,
-    bool? isAtLastPage,
     bool? isBookmarked,
   }) {
     return ReaderProgressSnapshot(
@@ -90,7 +87,6 @@ extension _CopyForTest on ReaderProgressSnapshot {
       currentChapterTitle: identical(currentChapterTitle, _unset)
           ? this.currentChapterTitle
           : currentChapterTitle as String?,
-      isAtLastPage: isAtLastPage ?? this.isAtLastPage,
       isBookmarked: isBookmarked ?? this.isBookmarked,
     );
   }

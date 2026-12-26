@@ -86,7 +86,8 @@ extension _CbzReaderScreenActions on _CbzReaderScreenState {
   void _onPageChanged(int page) {
     // Counted as read only after staying on screen — see
     // [ReaderStreakPing.onPage].
-    _streakPing.onPage(page, bookKey: _bookId);
+    _streakPing.onPage(page,
+        bookKey: _bookId, catalogueBookId: widget.realBookId);
     _setState(() => _currentPage = page);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 2), _saveProgress);

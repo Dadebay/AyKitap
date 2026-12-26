@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sakura_epub/src/utils/pinch_scale_tracker.dart';
 

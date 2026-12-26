@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../modules/auth/phone_login_screen.dart';
 import '../../modules/book_detail/catalog_book_detail_screen.dart';
 import '../../modules/reader/views/reader_tab_screen.dart';
 import '../../modules/streak/streak_screen.dart';
+import '../../modules/support/support_conversation_screen.dart';
 import '../navigation/app_navigator.dart';
 import '../navigation/root_navigator.dart';
+import 'auth_session.dart';
 import 'last_read_book_store.dart';
 
 /// The host used for "reopen whatever this device was last reading".
@@ -26,6 +29,10 @@ const kLastReadDeepLinkHost = 'reader-last';
 /// FCM flattens every data value to a string in transit, so a campaign
 /// authored with a number still arrives as one.
 Uri? deepLinkUriFromNotificationData(Map<String, dynamic> data) {
+  if (data['type'] == 'problem_reply') {
+    final id = _asBookId(data['problem_id']);
+    return id == null ? null : Uri.parse('aykitap://support/$id');
+  }
   final route = data['route'];
   if (route is! String || route.isEmpty) return null;
   final bookId = _asBookId(data['bookId']);
@@ -58,6 +65,7 @@ class DeepLinkService {
   static const _channel = MethodChannel('com.aykitap.aykitap/deep_link');
 
   bool _initialized = false;
+  bool _awaitingLogin = false;
 
   /// A link that arrived before there was anywhere to open it — a push tapped
   /// from a terminated app routes through here well before the app shell
@@ -76,6 +84,7 @@ class DeepLinkService {
   @visibleForTesting
   void resetForTest() {
     _initialized = false;
+    _awaitingLogin = false;
     _pending = null;
     openOverride = null;
   }
@@ -86,7 +95,10 @@ class DeepLinkService {
   /// Call once the app shell (post-splash/onboarding) is mounted, so a
   /// cold-start link has a Navigator to open into.
   void init() {
-    if (_initialized) return;
+    if (_initialized) {
+      unawaited(_flushPending());
+      return;
+    }
     _initialized = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'onDeepLink') {
@@ -109,7 +121,7 @@ class DeepLinkService {
   }
 
   Future<void> handleUri(Uri uri) async {
-    if (_navigatorContext == null) {
+    if (!_initialized || _navigatorContext == null) {
       _pending = uri;
       return;
     }
@@ -148,6 +160,27 @@ class DeepLinkService {
     final override = openOverride;
     if (override != null) {
       await override(uri);
+      return;
+    }
+    if (uri.host == 'support') {
+      final id = uri.pathSegments.isNotEmpty
+          ? int.tryParse(uri.pathSegments.first)
+          : null;
+      if (id == null || id <= 0) return;
+      if (!await AuthSession.isLoggedIn()) {
+        _pending = uri;
+        if (_awaitingLogin || !context.mounted) return;
+        _awaitingLogin = true;
+        try {
+          await context.push<bool>(const PhoneLoginScreen());
+          if (await AuthSession.isLoggedIn()) await _flushPending();
+        } finally {
+          _awaitingLogin = false;
+        }
+        return;
+      }
+      if (context.mounted)
+        context.push(SupportConversationScreen(problemId: id));
       return;
     }
     if (uri.host == 'streak') {

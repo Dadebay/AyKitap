@@ -95,37 +95,6 @@ extension _ReaderViewChrome on _ReaderScreenState {
               ),
             ),
 
-          Positioned(
-            bottom: provider.showControls ? 142 : 54,
-            left: 0,
-            right: 0,
-            child: ValueListenableBuilder<ReaderProgressSnapshot>(
-              valueListenable: provider.progressListenable,
-              builder: (context, snapshot, _) {
-                if (!snapshot.isAtLastPage ||
-                    provider.isLoading ||
-                    provider.loadFailed ||
-                    _showLoadingOverlay) {
-                  return const SizedBox.shrink();
-                }
-                return ReaderCompletionCard(
-                  onHome: () => leaveFinishedReader(
-                    context,
-                    saveProgress: provider.saveAndClose,
-                    openShelf: false,
-                    isLocalBook: widget.realBookId == null,
-                  ),
-                  onShelf: () => leaveFinishedReader(
-                    context,
-                    saveProgress: provider.saveAndClose,
-                    openShelf: true,
-                    isLocalBook: widget.realBookId == null,
-                  ),
-                );
-              },
-            ),
-          ),
-
           // ── Focus-mode chapter label (top) ─────────────────────────
           // Shown only while the chrome is hidden, so the reader still
           // knows the chapter without bringing the bars back.

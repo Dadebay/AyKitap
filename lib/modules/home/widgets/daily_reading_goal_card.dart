@@ -23,7 +23,7 @@ class DailyReadingGoalCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final goal = context.watch<DailyReadingGoalService>();
     final streakDays = context.watch<StreakService>().currentStreak;
-    const target = DailyReadingGoalService.targetSeconds ~/ 60;
+    final target = DailyReadingGoalService.targetSeconds ~/ 60;
     final minutes = goal.secondsToday ~/ 60;
     final done = goal.completed;
     final radius = BorderRadius.circular(12);

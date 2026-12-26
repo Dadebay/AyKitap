@@ -29,10 +29,7 @@ class NotesStore extends ChangeNotifier {
 
   List<ReadingNote> get notes => List.unmodifiable(_notes);
 
-  Set<int> pendingDeletionIdsFor(int owner) => _pendingDeletes
-      .where((item) => item['owner'] == owner)
-      .map((item) => item['id']!)
-      .toSet();
+  Set<int> pendingDeletionIdsFor(int owner) => _pendingDeletes.where((item) => item['owner'] == owner).map((item) => item['id']!).toSet();
 
   Future<void> load() async {
     final future = _loadFuture ??= _read();
@@ -46,16 +43,11 @@ class NotesStore extends ChangeNotifier {
 
   Future<void> _read() async {
     final prefs = await SharedPreferences.getInstance();
-    _pendingDeletes =
-        (jsonDecode(prefs.getString(_kDeletesKey) ?? '[]') as List)
-            .map((e) => Map<String, int>.from(e as Map))
-            .toList();
+    _pendingDeletes = (jsonDecode(prefs.getString(_kDeletesKey) ?? '[]') as List).map((e) => Map<String, int>.from(e as Map)).toList();
     final raw = prefs.getString(_kKey);
     if (raw != null) {
       final decoded = jsonDecode(raw) as List;
-      _notes = decoded
-          .map((e) => ReadingNote.fromJson(e as Map<String, dynamic>))
-          .toList();
+      _notes = decoded.map((e) => ReadingNote.fromJson(e as Map<String, dynamic>)).toList();
     } else {
       _notes = _seedNotes();
       await _persist();
@@ -121,9 +113,7 @@ class NotesStore extends ChangeNotifier {
   /// identified by the reader's stable [bookId]. Used by ReaderProvider to
   /// redraw them once a book's rendition is set up.
   List<ReadingNote> highlightsForBook({required int bookId}) {
-    return _notes
-        .where((n) => n.bookId == bookId && (n.cfi?.isNotEmpty ?? false))
-        .toList();
+    return _notes.where((n) => n.bookId == bookId && (n.cfi?.isNotEmpty ?? false)).toList();
   }
 
   /// Updates a note's text and/or highlight colour in place.
@@ -131,14 +121,7 @@ class NotesStore extends ChangeNotifier {
     await load();
     final trimmed = text?.trim();
     if (trimmed != null && trimmed.isEmpty) return;
-    _notes = _notes
-        .map((n) => n.id == id
-            ? n.copyWith(
-                text: trimmed,
-                colorValue: colorValue,
-                needsUpdate: n.remoteId != null && n.realBookId != null)
-            : n)
-        .toList();
+    _notes = _notes.map((n) => n.id == id ? n.copyWith(text: trimmed, colorValue: colorValue, needsUpdate: n.remoteId != null && n.realBookId != null) : n).toList();
     await _persist();
     notifyListeners();
     unawaited(syncPending());
@@ -195,19 +178,16 @@ class NotesStore extends ChangeNotifier {
       final owner = await AuthSession.getUserId();
       if (owner == null) return;
       for (final note in List<ReadingNote>.of(_notes)) {
-        if (note.ownerUserId != owner ||
-            note.realBookId == null ||
-            note.remoteId != null) continue;
+        if (note.ownerUserId != owner || note.realBookId == null || note.remoteId != null) {
+          continue;
+        }
         try {
-          final created = await UserNotesApiService.createNote(
-              bookId: note.realBookId!, note: note.text, snippet: note.snippet);
+          final created = await UserNotesApiService.createNote(bookId: note.realBookId!, note: note.text, snippet: note.snippet);
           final index = _notes.indexWhere((n) => n.id == note.id);
           if (index < 0) {
             _pendingDeletes.add({'id': created.id, 'owner': owner});
           } else {
-            _notes[index] = _notes[index].copyWith(
-                remoteId: created.id,
-                needsUpdate: _notes[index].text != note.text);
+            _notes[index] = _notes[index].copyWith(remoteId: created.id, needsUpdate: _notes[index].text != note.text);
           }
           await _persist();
           notifyListeners();
@@ -216,9 +196,9 @@ class NotesStore extends ChangeNotifier {
         }
       }
       for (final note in List<ReadingNote>.of(_notes)) {
-        if (note.ownerUserId != owner ||
-            note.remoteId == null ||
-            !note.needsUpdate) continue;
+        if (note.ownerUserId != owner || note.remoteId == null || !note.needsUpdate) {
+          continue;
+        }
         try {
           await UserNotesApiService.updateNote(note.remoteId!, note: note.text);
           final index = _notes.indexWhere((n) => n.id == note.id);
@@ -267,9 +247,7 @@ class NotesStore extends ChangeNotifier {
   // seed so existing users don't see an empty list.
   static List<ReadingNote> _seedNotes() {
     final now = DateTime.now();
-    ReadingNote seed(
-            String id, String text, int index, String title, int color) =>
-        ReadingNote(
+    ReadingNote seed(String id, String text, int index, String title, int color) => ReadingNote(
           id: id,
           text: text,
           bookId: stableBookKey('book_0_$index'),
@@ -280,20 +258,9 @@ class NotesStore extends ChangeNotifier {
           colorValue: color,
         );
     return [
-      seed(
-          'seed_1',
-          '"Wagt hiç kimi garaşmaýar, ýöne hakyky söýgi hemişe garaşýar."',
-          0,
-          'Ýitgi we tapyş',
-          HighlightColors.yellow.toARGB32()),
-      seed('seed_2', '"Iň garaňky gijeden soň, iň ýagty daň gelýär."', 4,
-          'Asman ýyldyzlary', HighlightColors.blue.toARGB32()),
-      seed(
-          'seed_3',
-          '"Umyt — ýüreginde ýanýan ody hiç haçan öçürmeýän ýeke-täk zat."',
-          8,
-          'Umyt guşy',
-          HighlightColors.green.toARGB32()),
+      seed('seed_1', '"Wagt hiç kimi garaşmaýar, ýöne hakyky söýgi hemişe garaşýar."', 0, 'Ýitgi we tapyş', HighlightColors.yellow.toARGB32()),
+      seed('seed_2', '"Iň garaňky gijeden soň, iň ýagty daň gelýär."', 4, 'Asman ýyldyzlary', HighlightColors.blue.toARGB32()),
+      seed('seed_3', '"Umyt — ýüreginde ýanýan ody hiç haçan öçürmeýän ýeke-täk zat."', 8, 'Umyt guşy', HighlightColors.green.toARGB32()),
     ];
   }
 }

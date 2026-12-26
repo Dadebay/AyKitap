@@ -54,7 +54,7 @@ extension _PdfReaderScreenActions on _PdfReaderScreenState {
     log('📄 PDF page=$pageNumber/$_totalPages');
     // Counted as read only after staying on screen — see
     // [ReaderStreakPing.onPage].
-    _streakPing.onPage(p, bookKey: _bookId);
+    _streakPing.onPage(p, bookKey: _bookId, catalogueBookId: widget.realBookId);
     _setState(() => _currentPage = p);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 2), _saveProgress);

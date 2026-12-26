@@ -7,17 +7,23 @@
     
         {
             "name": "aykitap",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
             "request": "launch",
             "type": "dart"
         },
         {
             "name": "aykitap (profile mode)",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
             "request": "launch",
             "type": "dart",
             "flutterMode": "profile"
         },
         {
             "name": "aykitap (release mode)",
+            "program": "lib/main.dart",
+            "cwd": "${workspaceFolder}",
             "request": "launch",
             "type": "dart",
             "flutterMode": "release"

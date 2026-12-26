@@ -1,9 +1,7 @@
 import 'dart:async';
 
 import 'package:aykitap/global_safe_area_wrapper.dart';
-import 'package:flutter/material.dart' as legacy;
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart' as mui;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -20,8 +18,8 @@ import 'core/services/book_access_service.dart';
 import 'core/services/book_download_service.dart';
 import 'core/services/book_open_history.dart';
 import 'core/services/bookmarks_store.dart';
-import 'core/services/device_tier.dart';
 import 'core/services/daily_reading_goal_service.dart';
+import 'core/services/device_tier.dart';
 import 'core/services/downloaded_books_store.dart';
 import 'core/services/downloaded_files_store.dart';
 import 'core/services/home_data_service.dart';
@@ -36,6 +34,7 @@ import 'core/services/revenue_cat_service.dart';
 import 'core/services/screen_protection.dart';
 import 'core/services/streak_service.dart';
 import 'core/services/subscription_service.dart';
+import 'core/theme/app_material_theme.dart';
 import 'core/theme/theme_controller.dart';
 import 'core/widgets/snowfall.dart';
 import 'modules/splash/splash_screen.dart';
@@ -151,64 +150,11 @@ class AykitapApp extends StatelessWidget {
       supportedLocales: kAppSupportedLocales,
       localizationsDelegates: kAppLocalizationsDelegates,
       navigatorObservers: AnalyticsService.instance.navigatorObservers,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFFE8712C),
-            brightness: isDark ? Brightness.dark : Brightness.light),
-        useMaterial3: true,
-        fontFamily: 'Gilroy',
-        appBarTheme: const AppBarTheme(
-            elevation: 0, centerTitle: true, scrolledUnderElevation: 0),
-        // The default Android zoom/predictive transition repaints two full
-        // screens per frame; a plain fade is far cheaper on weak GPUs.
-        pageTransitionsTheme: DeviceTier.isLowEnd
-            ? const PageTransitionsTheme(builders: {
-                TargetPlatform.android: _LitePageTransitionsBuilder(),
-              })
-            : null,
-      ),
+      theme: AppMaterialTheme.themeFor(isDark: isDark),
       builder: (context, child) {
-        // Bridge for the half-finished flutter/material -> material_ui move:
-        // widgets already on material_ui (AppTextField, PrimaryButton, ...)
-        // look for a *material_ui* Material/Theme ancestor, but the screens
-        // around them still build a legacy Scaffold, whose Material is a
-        // different type — so every TextField on them threw "No Material
-        // widget found". One transparent material_ui Material at the root
-        // gives all of them an ancestor; it paints nothing.
-        // The reverse half of the same split: most screens (221 files) still
-        // import the old flutter/material.dart, whose Scaffold/AppBar/Material
-        // read the *old* Theme. [MaterialApp] above is material_ui's, so it
-        // never provides one — those widgets fell back to the default theme
-        // and every screen lost Gilroy. Give them the same theme here.
-        child = legacy.Theme(
-          data: legacy.ThemeData(
-            colorScheme: legacy.ColorScheme.fromSeed(
-                seedColor: const Color(0xFFE8712C),
-                brightness: isDark ? Brightness.dark : Brightness.light),
-            useMaterial3: true,
-            fontFamily: 'Gilroy',
-            appBarTheme: const legacy.AppBarTheme(
-                elevation: 0, centerTitle: true, scrolledUnderElevation: 0),
-            pageTransitionsTheme: DeviceTier.isLowEnd
-                ? const legacy.PageTransitionsTheme(builders: {
-                    TargetPlatform.android: _LegacyLitePageTransitionsBuilder(),
-                  })
-                : null,
-          ),
+        child = AppMaterialTheme(
+          isDark: isDark,
           child: child ?? const SizedBox.shrink(),
-        );
-        child = mui.Theme(
-          data: mui.ThemeData(
-            colorScheme: mui.ColorScheme.fromSeed(
-                seedColor: const Color(0xFFE8712C),
-                brightness: isDark ? Brightness.dark : Brightness.light),
-            useMaterial3: true,
-            fontFamily: 'Gilroy',
-          ),
-          child: mui.Material(
-            type: mui.MaterialType.transparency,
-            child: child,
-          ),
         );
         // Sits above the Navigator, so it sees touches on every screen
         // including pushed routes. Translucent and listener-only: it never
@@ -246,36 +192,4 @@ class AykitapApp extends StatelessWidget {
       home: const SplashScreen(),
     );
   }
-}
-
-/// Cheap page transition for low-end phones: opacity only.
-class _LitePageTransitionsBuilder extends PageTransitionsBuilder {
-  const _LitePageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) =>
-      FadeTransition(opacity: animation, child: child);
-}
-
-/// [_LitePageTransitionsBuilder] for routes built with the old
-/// flutter/material.dart `MaterialPageRoute`, which reads the old theme's
-/// builder type.
-class _LegacyLitePageTransitionsBuilder extends legacy.PageTransitionsBuilder {
-  const _LegacyLitePageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) =>
-      FadeTransition(opacity: animation, child: child);
 }

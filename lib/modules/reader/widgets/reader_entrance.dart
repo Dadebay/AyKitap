@@ -27,6 +27,9 @@ Future<T?> pushReaderRoute<T>(
 
   return Navigator.of(context).push<T>(
     PageRouteBuilder<T>(
+      // Reader children contain native WebViews. Keep them live instead of
+      // capturing a platform-view snapshot during Android route transitions.
+      allowSnapshotting: false,
       transitionDuration: reduceMotion ? AppMotion.instant : AppMotion.emphasis,
       reverseTransitionDuration:
           reduceMotion ? AppMotion.instant : AppMotion.standard,

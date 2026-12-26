@@ -25,8 +25,8 @@ class StreakRewardDialog extends StatelessWidget {
     final message = isBalance
         ? StreakStrings.rewardBalanceMessage(
             reward.amount ?? 0, reward.streakDay)
-        : StreakStrings.rewardSubscriptionMessage(
-            reward.monthCount ?? 1, reward.streakDay);
+        : StreakStrings.rewardSubscriptionDaysMessage(
+            reward.durationDays, reward.streakDay);
     return Dialog(
       backgroundColor: AppColors.card,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),

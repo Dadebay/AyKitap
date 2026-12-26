@@ -26,7 +26,7 @@ class _StreakScreenState extends State<StreakScreen> {
   @override
   void initState() {
     super.initState();
-    StreakService.instance.load();
+    StreakService.instance.load(forceRefresh: true);
     StreakService.instance.loadHistory();
   }
 
@@ -51,24 +51,24 @@ class _StreakScreenState extends State<StreakScreen> {
             // columns (see [TwoColumnLayout]).
             maxWidth: 1000,
             child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: const [
-            TwoColumnLayout(
-              left: [
-                StreakSummaryCard(),
+              padding: const EdgeInsets.all(20),
+              children: const [
+                TwoColumnLayout(
+                  left: [
+                    StreakSummaryCard(),
+                    SizedBox(height: 16),
+                    StreakWeekCard(),
+                  ],
+                  right: [
+                    StreakMonthlyCard(),
+                    SizedBox(height: 16),
+                    StreakInfoCard(),
+                  ],
+                ),
                 SizedBox(height: 16),
-                StreakWeekCard(),
+                StreakHistoryList(),
               ],
-              right: [
-                StreakMonthlyCard(),
-                SizedBox(height: 16),
-                StreakInfoCard(),
-              ],
-            ),
-            SizedBox(height: 16),
-            StreakHistoryList(),
-          ],
-        )),
+            )),
       ),
     );
   }

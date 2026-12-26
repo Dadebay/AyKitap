@@ -14,9 +14,13 @@ import '../../../core/theme/app_colors.dart';
 class EpubErrorView extends StatelessWidget {
   final Color bgColor;
   final bool isDarkPage;
+  final VoidCallback? onReportProblem;
 
   const EpubErrorView(
-      {super.key, required this.bgColor, required this.isDarkPage});
+      {super.key,
+      required this.bgColor,
+      required this.isDarkPage,
+      this.onReportProblem});
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +60,11 @@ class EpubErrorView extends StatelessWidget {
                       height: 1.45,
                     ),
                   ),
+                  if (onReportProblem != null)
+                    TextButton(
+                      onPressed: onReportProblem,
+                      child: Text(ReaderStrings.openingStalledSend),
+                    ),
                 ],
               ),
             )),

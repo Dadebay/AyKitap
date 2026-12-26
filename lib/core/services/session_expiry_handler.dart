@@ -2,13 +2,17 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../modules/auth/phone_login_screen.dart';
+import '../localization/strings/api_error_strings.dart';
 import '../navigation/root_navigator.dart';
+import '../widgets/app_snackbar.dart';
 import 'account_service.dart';
 import 'auth_session.dart';
 import 'book_access_service.dart';
 import 'onesignal_service.dart';
 import 'purchase_mode_service.dart';
+import 'streak_service.dart';
 import 'subscription_service.dart';
+import 'support_service.dart';
 
 /// Reacts to a 401 from any authenticated request ([DioClient]'s `onError`)
 /// as the backend having logged this device out from under it — same
@@ -38,7 +42,13 @@ class SessionExpiryHandler {
   /// second base URL on a connection error (see [DioClient]): a token the
   /// primary host issued being rejected by the fallback would show up here
   /// as a 401 from the other host.
-  Future<void> handleUnauthorized({String? path, String? host}) async {
+  Future<void> handleBanned() => _handle(banned: true);
+
+  Future<void> handleUnauthorized({String? path, String? host}) =>
+      _handle(path: path, host: host);
+
+  Future<void> _handle(
+      {String? path, String? host, bool banned = false}) async {
     if (kDebugMode) {
       debugPrint('\x1B[31m\x1B[1m🚪 SESSION 401 — signing out because '
           '"${path ?? "?"}" on "${host ?? "?"}" returned 401\x1B[0m');
@@ -47,9 +57,18 @@ class SessionExpiryHandler {
     // Only a session that *was* believed valid counts — a request that
     // simply went out with no token yet (a cold-start race, a deliberately
     // anonymous call) isn't "your session expired", it's just unauthenticated.
-    if (await AuthSession.getToken() == null) return;
     _handling = true;
     try {
+      final hadSession = await AuthSession.getToken() != null;
+      if (!hadSession) {
+        final context = rootNavigatorKey.currentState?.overlay?.context;
+        if (banned && context != null && context.mounted) {
+          context.showAppSnackBar(ApiErrorStrings.accountBanned, isError: true);
+        }
+        return;
+      }
+      SupportService.instance.clear();
+      StreakService.instance.clearForSignedOutUser();
       await AuthSession.clearToken();
       // Same cache-drop order as a manual logout: the cached /users/me
       // record and this account's purchased/subscription state, so nothing
@@ -65,8 +84,28 @@ class SessionExpiryHandler {
       PurchaseModeService.instance.clearForSignedOutUser();
       final navigator = rootNavigatorKey.currentState;
       if (navigator == null) return;
-      await navigator
-          .push(MaterialPageRoute(builder: (_) => const PhoneLoginScreen()));
+      if (banned) {
+        final context = navigator.overlay?.context;
+        if (context != null && context.mounted) {
+          await showDialog<void>(
+              context: context,
+              builder: (context) => AlertDialog(
+                      content: Text(ApiErrorStrings.accountBanned),
+                      actions: [
+                        TextButton(
+                            onPressed: () => Navigator.pop(context),
+                            child: Text(MaterialLocalizations.of(context)
+                                .okButtonLabel))
+                      ]));
+        }
+      }
+      final route =
+          MaterialPageRoute<void>(builder: (_) => const PhoneLoginScreen());
+      if (banned) {
+        await navigator.pushAndRemoveUntil(route, (_) => false);
+      } else {
+        await navigator.push(route);
+      }
     } finally {
       _handling = false;
     }

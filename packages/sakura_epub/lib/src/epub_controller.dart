@@ -12,6 +12,17 @@ class EpubController {
 
   InAppWebViewController? webViewController;
 
+  final Map<String, String> _openingDiagnostics = {};
+
+  /// Technical opening state only: never store book text or private paths.
+  String get openingDiagnostics => _openingDiagnostics.entries
+      .map((entry) => '${entry.key}=${entry.value}')
+      .join('; ');
+
+  void recordOpeningDiagnostic(String key, String value) {
+    _openingDiagnostics[key] = value;
+  }
+
   ///List of chapters from epub
   List<EpubChapter> _chapters = [];
 
@@ -36,6 +47,8 @@ class EpubController {
   }
 
   void setWebViewController(InAppWebViewController controller) {
+    _openingDiagnostics.clear();
+    _bookLoaded = false;
     webViewController = controller;
   }
 

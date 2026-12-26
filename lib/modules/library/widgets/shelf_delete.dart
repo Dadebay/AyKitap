@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import '../../../core/localization/strings/library_strings.dart';
 import '../../../core/services/book_access_service.dart';
 import '../../../core/services/book_api_service.dart';
-import '../../../core/services/downloaded_books_store.dart';
-import '../../../core/services/downloaded_files_store.dart';
 import '../../../core/services/favorites_sync_service.dart';
 import '../../../core/services/finished_books_sync_service.dart';
 import '../../../core/services/reading_books_store.dart';
@@ -24,42 +22,44 @@ import 'shelf_delete_illustration.dart';
 enum ShelfRemoval { reading, finished, purchased, favorite }
 
 extension ShelfRemovalActions on ShelfRemoval {
-  String confirmMessage(String bookName) => switch (this) {
-        ShelfRemoval.reading => LibraryStrings.deleteReadingConfirm(bookName),
-        ShelfRemoval.finished => LibraryStrings.deleteFinishedConfirm(bookName),
-        ShelfRemoval.purchased =>
-          LibraryStrings.deletePurchasedConfirm(bookName),
-        ShelfRemoval.favorite => LibraryStrings.deleteFavoriteConfirm(bookName),
-      };
+  String confirmMessage(String bookName) {
+    final shelfMessage = switch (this) {
+      ShelfRemoval.reading => LibraryStrings.deleteReadingConfirm(bookName),
+      ShelfRemoval.finished => LibraryStrings.deleteFinishedConfirm(bookName),
+      ShelfRemoval.purchased => LibraryStrings.deletePurchasedConfirm(bookName),
+      ShelfRemoval.favorite => LibraryStrings.deleteFavoriteConfirm(bookName),
+    };
+    return '$shelfMessage ${LibraryStrings.downloadRemovalNotice}';
+  }
 
   /// Runs the backend call and mirrors it into the offline caches that
   /// shadow the same shelf, so the book doesn't reappear from disk on the
   /// next cold start (or keep opening in airplane mode, for a purchase).
   /// Throws [ApiException] — the caller surfaces it and keeps the cover.
-  Future<void> apply(int bookId) async {
+  // The heart toggle only removes a favorite; the long-press action also
+  // frees the book's downloaded storage.
+  Future<void> apply(int bookId,
+      {bool removeDownload = true, String? coverUrl}) async {
     switch (this) {
       case ShelfRemoval.reading:
       case ShelfRemoval.finished:
         await BookApiService.deleteProgress(bookId);
         await ReadingBooksStore.instance.remove(bookId);
-        await _freeDeviceStorage(bookId);
       case ShelfRemoval.purchased:
         await BookApiService.removeBoughtBook(bookId);
         await BookAccessService.instance.removePurchased(bookId);
-        await _freeDeviceStorage(bookId);
       case ShelfRemoval.favorite:
         await BookApiService.unlikeBook('$bookId');
     }
+    if (removeDownload) await _freeDeviceStorage(bookId, coverUrl);
   }
 
   /// A book removed from a shelf is also removed from the device: its
   /// downloaded file and the caches derived from it, so the space really
   /// comes back (it can be downloaded again later). Never fails the removal.
-  Future<void> _freeDeviceStorage(int bookId) async {
+  Future<void> _freeDeviceStorage(int bookId, String? coverUrl) async {
     try {
-      await DownloadedFilesStore.instance.removeBook(bookId);
-      await DownloadedBooksStore.instance.remove(bookId);
-      await StorageCleaner.sweepOrphans();
+      await StorageCleaner.removeDownloadedBook(bookId, coverUrl: coverUrl);
     } catch (_) {}
   }
 

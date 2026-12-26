@@ -3970,9 +3970,14 @@ class default_DefaultViewManager {
         this.scrollTo(offset.left + width, offset.top, true);
       }
       if (target) {
-        let offset = visible.locationOf(target);
-        let width = visible.width();
-        this.moveTo(offset, width);
+        try {
+          let offset = visible.locationOf(target);
+          let width = visible.width();
+          this.moveTo(offset, width);
+        } catch (err) {
+          // A malformed or stale CFI must not strand the rendition queue.
+          console.warn("Could not locate EPUB CFI; showing section start", err);
+        }
       }
       displaying.resolve();
       return displayed;
@@ -3987,9 +3992,13 @@ class default_DefaultViewManager {
     this.add(section, forceRight).then(function (view) {
       // Move to correct place within the section, if needed
       if (target) {
-        let offset = view.locationOf(target);
-        let width = view.width();
-        this.moveTo(offset, width);
+        try {
+          let offset = view.locationOf(target);
+          let width = view.width();
+          this.moveTo(offset, width);
+        } catch (err) {
+          console.warn("Could not locate EPUB CFI; showing section start", err);
+        }
       }
     }.bind(this), err => {
       displaying.reject(err);
@@ -7841,6 +7850,8 @@ class rendition_Rendition {
        * @memberof Rendition
        */
       this.emit(constants["c" /* EVENTS */].RENDITION.DISPLAY_ERROR, err);
+      displaying.reject(err);
+      this.displaying = undefined;
     });
     return displayed;
   }
@@ -13824,8 +13835,12 @@ class locations_Locations {
     };
   }
   process(section) {
-    return section.load(this.request).then(function (contents) {
+    // The iframe renders serialized XHTML as HTML. Generate CFIs from the
+    // same HTML DOM, otherwise HTML parser insertions can make saved CFIs
+    // point past a node and permanently stall progress-bar seeks.
+    return section.render(this.request).then(function (markup) {
       var completed = new core["defer"]();
+      var contents = new DOMParser().parseFromString(markup, "text/html").documentElement;
       var locations = this.parse(contents, section.cfiBase);
       this._locations = this._locations.concat(locations);
       section.unload();
@@ -15730,7 +15745,17 @@ class archive_Archive {
     } else if (type == "xhtml") {
       r = Object(core["parse"])(response, "application/xhtml+xml");
     } else if (type == "html" || type == "htm") {
-      r = Object(core["parse"])(response, "text/html");
+      // Some converted EPUBs give XHTML spine documents a .html extension.
+      // Parsing their self-closing <script/> tags as HTML consumes the rest
+      // of the page as script text, leaving the reader completely blank.
+      if (/<html\b[^>]*\bxmlns\s*=\s*['"]http:\/\/www\.w3\.org\/1999\/xhtml['"]/i.test(response)) {
+        r = Object(core["parse"])(response, "application/xhtml+xml");
+        if (r.getElementsByTagName("parsererror").length) {
+          r = Object(core["parse"])(response, "text/html");
+        }
+      } else {
+        r = Object(core["parse"])(response, "text/html");
+      }
     } else {
       r = response;
     }

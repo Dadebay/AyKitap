@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../models/streak.dart';
+import '../models/reading_event.dart';
 import '../network/api_exception.dart';
 import '../network/dio_client.dart';
 import '../network/streak_endpoints.dart';
@@ -29,6 +30,18 @@ class StreakApiService {
       );
       return StreakReportResult.fromJson(
           response.data['data'] as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw ApiException.fromDioException(e);
+    }
+  }
+
+  static Future<Map<String, dynamic>> reportBatch(
+      List<ReadingEvent> events) async {
+    try {
+      final response = await DioClient.instance.post(
+          StreakEndpoints.streakBatch,
+          data: {'events': events.map((e) => e.toJson()).toList()});
+      return Map<String, dynamic>.from(response.data['data'] as Map);
     } on DioException catch (e) {
       throw ApiException.fromDioException(e);
     }

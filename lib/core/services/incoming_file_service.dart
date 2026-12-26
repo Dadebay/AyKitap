@@ -9,6 +9,7 @@ import '../../modules/reader/provider/reader_provider.dart';
 import '../../modules/reader/utils/pdf_book_opener.dart';
 import '../../modules/reader/views/cbz_reader_screen.dart';
 import '../../modules/reader/views/reader_view.dart';
+import '../../modules/reader/widgets/reader_entrance.dart';
 import '../models/own_book.dart';
 import '../navigation/root_navigator.dart';
 import '../utils/stable_hash.dart';
@@ -77,16 +78,12 @@ class IncomingFileService {
                     title: book.title,
                     bookId: bookId)));
       case OwnBookFormat.epub:
-        Navigator.push(
+        pushReaderRoute(
           context,
-          MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider(
-              create: (_) => ReaderProvider(),
-              child: ReaderScreen(
-                  bookPath: book.filePath,
-                  bookId: bookId,
-                  bookTitle: book.title),
-            ),
+          reader: ChangeNotifierProvider(
+            create: (_) => ReaderProvider(),
+            child: ReaderScreen(
+                bookPath: book.filePath, bookId: bookId, bookTitle: book.title),
           ),
         );
     }

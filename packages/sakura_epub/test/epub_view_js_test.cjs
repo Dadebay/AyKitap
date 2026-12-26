@@ -64,4 +64,44 @@ assert.equal(commits, 0, 'a second turn must not commit during animation');
 assert.equal(scheduled.length, timerCount, 'a second turn must not add animations');
 assert.equal(turnContext._lastNavDirection, 1);
 
-console.log('EPUB selection polling and rapid-turn checks passed');
+// Some WebViews have already dispatched platform-ready before this script
+// runs. Exercise both orders using the production bootstrap, not a copy.
+const readyCode = source.slice(
+  source.includes('// Reader bootstrap')
+    ? source.indexOf('// Reader bootstrap')
+    : source.indexOf('window.addEventListener("flutterInAppWebViewPlatformReady"'),
+  source.indexOf('// Global touch event handlers'));
+assert.ok(readyCode.length > 0, 'reader bootstrap must be present');
+function readyContext(alreadyReady) {
+  const listeners = new Map();
+  let calls = 0;
+  const context = {
+    console,
+    window: {
+      flutter_inappwebview: {
+        _platformReady: alreadyReady,
+        callHandler(name) {
+          assert.equal(name, 'readyToLoad');
+          calls++;
+          return Promise.resolve();
+        },
+      },
+      addEventListener(name, callback) { listeners.set(name, callback); },
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(readyCode, context);
+  return { context, listeners, calls: () => calls };
+}
+const earlyReady = readyContext(true);
+assert.equal(earlyReady.calls(), 1, 'already-ready bridge must start the reader');
+earlyReady.listeners.get('flutterInAppWebViewPlatformReady')();
+assert.equal(earlyReady.calls(), 1, 'late duplicate event must not reload the book');
+const lateReady = readyContext(false);
+assert.equal(lateReady.calls(), 0, 'wait for the bridge when it is not ready');
+lateReady.listeners.get('flutterInAppWebViewPlatformReady')();
+assert.equal(lateReady.calls(), 1);
+lateReady.listeners.get('flutterInAppWebViewPlatformReady')();
+assert.equal(lateReady.calls(), 1);
+
+console.log('EPUB selection, navigation and bootstrap checks passed');

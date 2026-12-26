@@ -13,6 +13,8 @@ import '../../core/services/firebase_messaging_service.dart';
 import '../../core/services/onesignal_service.dart';
 import '../../core/services/purchase_mode_service.dart';
 import '../../core/services/revenue_cat_service.dart';
+import '../../core/services/support_service.dart';
+import '../../core/services/streak_service.dart';
 import 'name_entry_screen.dart';
 import 'suggested_display_name.dart';
 import 'widgets/welcome_bonus_dialog.dart';
@@ -44,6 +46,8 @@ Future<void> completeBackendLogin(
   String loginMethod = 'phone',
   String? suggestedName,
 }) async {
+  StreakService.instance.clearForSignedOutUser();
+  SupportService.instance.clear();
   await AuthSession.saveToken(result.accessToken, phone: phone);
   await AuthSession.saveLoginMethod(loginMethod);
   await AuthSession.saveUserId(result.user.id);
@@ -61,6 +65,8 @@ Future<void> completeBackendLogin(
   // person who logs in on this device.
   unawaited(RevenueCatService.instance.login(result.user.id));
 
+  unawaited(SupportService.instance.refreshUnread());
+  unawaited(StreakService.instance.load(forceRefresh: true));
   final username = result.user.username;
   final isNewAccount = username == null || username.isEmpty;
   if (isNewAccount && suggestedName != null && suggestedName.isNotEmpty) {

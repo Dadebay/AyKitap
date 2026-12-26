@@ -42,7 +42,9 @@ class _DownloadedTabState extends State<DownloadedTab>
   void initState() {
     super.initState();
     DownloadedBooksStore.instance.load();
+    DownloadedFilesStore.instance.load();
     BookOpenHistory.instance.load();
+    BookAccessService.instance.load();
   }
 
   @override
@@ -51,13 +53,19 @@ class _DownloadedTabState extends State<DownloadedTab>
     // [DownloadedBooksStore] orders by when the *file* arrived, which stops
     // saying anything useful once a few books have been downloaded and read
     // in a different order — so the book last actually opened comes first.
-    final books = context
-        .watch<BookOpenHistory>()
-        .sortByRecency(context.watch<DownloadedBooksStore>().books);
+    final downloadedIds = context
+        .watch<DownloadedFilesStore>()
+        .entries
+        .map((entry) => entry.bookId)
+        .toSet();
+    final books = context.watch<BookOpenHistory>().sortByRecency(context
+        .watch<DownloadedBooksStore>()
+        .books
+        .where((book) => downloadedIds.contains(book.id))
+        .toList());
     // Both drive the per-cover lock: access can lapse (subscription) and
     // files can be deleted from under the shelf.
     context.watch<BookAccessService>();
-    context.watch<DownloadedFilesStore>();
     // Subscription state is restored from disk independently at boot, so
     // rebuild the locks once that offline cache becomes available.
     context.watch<SubscriptionService>();
@@ -152,13 +160,10 @@ class _DownloadedTabState extends State<DownloadedTab>
     );
     if (!mounted) return;
     if (choice != ShelfDeleteChoice.delete) return;
-    final before = await StorageCleaner.usedBytes();
-    await DownloadedFilesStore.instance.removeBook(book.id);
-    await DownloadedBooksStore.instance.remove(book.id);
-    // Also clears anything the library no longer owns (see [StorageCleaner]),
-    // so the space really comes back.
-    await StorageCleaner.sweepOrphans();
-    final freed = before - await StorageCleaner.usedBytes();
+    final freed = await StorageCleaner.removeDownloadedBook(book.id,
+        coverUrl: image != null && image.isNotEmpty
+            ? ApiConfig.resolveImageUrl(image)
+            : null);
     debugPrint('🧹 delete download ${book.id}: freed '
         '${(freed / (1024 * 1024)).toStringAsFixed(1)} MB');
     if (!mounted) return;

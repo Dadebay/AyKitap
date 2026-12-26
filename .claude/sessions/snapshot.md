@@ -1,24 +1,27 @@
-# Session Snapshot — 2026-11-25 05:38
+# Session Snapshot — 2026-12-26 16:18
 
 ## Files Changed
-- .claude/sessions/snapshot.md
-- .claude/sessions/token-log.md
-- .Codex/completions/2026-11-19-finished-book-category-recommendations.md
-- ios/Runner.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
-- lib/core/localization/strings/home_strings.dart
-- lib/core/localization/strings/reader_strings.dart
-- lib/core/models/book_detail.dart
-- lib/core/services/book_recommendation_service.dart
-- lib/modules/home/widgets/catalog_rank_shelf_card.dart
-- lib/modules/home/widgets/daily_reading_goal_card.dart
+- .Codex/completions/2026-11-21-iphone-xs-baglanti-kontrolu.md
+- .Codex/completions/2026-11-21-iphone-xs-max-ios-uyumlulugu.md
+- .Codex/completions/2026-11-21-iphone-xs-max-yedek-ve-guncelleme-kontrolu.md
+- .Codex/completions/2026-11-25-android-epub-acilis-testi.md
+- .Codex/completions/2026-11-25-anna-karenina-ilerleme-cubugu.md
+- .Codex/completions/2026-11-25-kitap-bitirme-ekrani.md
+- .Codex/completions/2026-11-25-yerel-okuyucu-ve-kitap-onerisi.md
+- .claude/sessions/.claude-md-validated-2026-11-17
+- .claude/sessions/.claude-md-validated-2026-11-19
+- .claude/sessions/.claude-md-validated-2026-11-20
 
 ## Recent Commits
+- 84a6435 Nov 25
 - 2f8bf96 Recommend books from finished book category
 - 7aa0d49 Show 15-minute target on existing home card
 - 9d2369a Align daily reading goal with 15-minute streak
 - ec77f28 Add fast EPUB chapter navigation
-- 84e114c Restore reader motion and add reading controls
 
 ## Token Estimate
-~705 tokens in auto-loaded files
+~703 tokens in auto-loaded files
+
+## Last Turn
+Uygulamayı derlemedim, testleri de çalıştırmadım. Sadece `Dadebay/AyKitap` deposuna baktım; backend, admin paneli ve web
 

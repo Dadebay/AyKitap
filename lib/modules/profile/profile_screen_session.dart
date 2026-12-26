@@ -9,7 +9,9 @@ extension _ProfileScreenSession on _ProfileScreenState {
   // in-memory state happened to be (it wouldn't survive an app restart).
   Future<void> _refreshSession() async {
     final loggedIn = await _refreshLocalSession();
-    if (loggedIn) unawaited(_syncFromBackend());
+    if (loggedIn) {
+      unawaited(_syncFromBackend());
+    }
   }
 
   /// Just the local half of [_refreshSession] — re-reads [AuthSession] into
@@ -96,7 +98,10 @@ extension _ProfileScreenSession on _ProfileScreenState {
 
   Future<void> _startLogin() async {
     final result = await context.push<bool>(const PhoneLoginScreen());
-    if (result == true && mounted) await _refreshSession();
+    if (result == true && mounted) {
+      await _refreshSession();
+      DeepLinkService.instance.init();
+    }
   }
 
   Future<void> _openSettings() async {

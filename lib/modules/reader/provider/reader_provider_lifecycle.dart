@@ -21,6 +21,7 @@ extension ReaderProviderLifecycle on ReaderProvider {
     int? catalogueBookId,
   }) async {
     _bookId = bookId;
+    _streakPing.clearPage();
     _catalogueBookId = catalogueBookId;
     _bookTitle = bookTitle;
     _isLoading = true;
@@ -39,7 +40,12 @@ extension ReaderProviderLifecycle on ReaderProvider {
     _progress = prefs.getDouble('book_${bookId}_progress') ?? 0.0;
     _currentPage = prefs.getInt('book_${bookId}_page') ?? 0;
     _savedCfi = prefs.getString('book_${bookId}_cfi') ?? '';
-    _savedLocationsJson = prefs.getString('book_${bookId}_locations');
+    // Earlier caches were generated from XML nodes while the WebView renders
+    // HTML nodes. Their CFIs can point outside the rendered tree, so rebuild
+    // each book once with the matching location format.
+    _savedLocationsJson = prefs.getInt('book_${bookId}_locations_version') == 2
+        ? prefs.getString('book_${bookId}_locations')
+        : null;
     // Guard the saved position until the book has actually opened at it —
     // see [_restoringPosition] and [_verifyRestoredPosition].
     _restoreTargetProgress = _progress;
@@ -117,12 +123,11 @@ extension ReaderProviderLifecycle on ReaderProvider {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
+      case AppLifecycleState.inactive:
         _flushStreakResidual();
         _flushPendingProgressSave();
       case AppLifecycleState.resumed:
         _startStreakPing();
-      case AppLifecycleState.inactive:
-        break;
     }
   }
 
@@ -174,6 +179,7 @@ extension ReaderProviderLifecycle on ReaderProvider {
     _loadTimeoutTimer?.cancel();
     _loadFailed = true;
     _isLoading = false;
+    _streakPing.clearPage();
     // Nothing ever opened, so there's no restore left to guard — and leaving
     // it armed would block this session's saves for good.
     _restoringPosition = false;

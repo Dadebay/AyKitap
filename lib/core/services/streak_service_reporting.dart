@@ -1,19 +1,9 @@
 part of 'streak_service.dart';
 
-/// [StreakService]'s history pagination + report/reward pipeline — split
-/// out of streak_service.dart to keep that file under the 200-line limit.
-/// Pure mechanical move: every expression here is unchanged from before the
-/// split. `notifyListeners()` is `@protected` and can't be called directly
-/// from an extension, so these use the `_notify()` wrapper added to the main
-/// class instead. `_showRewards`'s `AccountService.instance.refresh()` was
-/// left as `.instance` rather than `context.read<AccountService>()`: unlike
-/// a widget/State, `StreakService` has no `BuildContext` of its own — the
-/// `context` used here is a one-off, nullable value pulled from
-/// `rootNavigatorKey` purely to show a dialog, and gating the refresh on
-/// that being non-null would silently drop it whenever no dialog is
-/// currently showable, which is a real behavior change, not a mechanical one.
+/// History pagination and serialized reading reports. Reward/account refresh
+/// does not depend on having a visible dialog or a widget BuildContext.
 extension _StreakServiceReporting on StreakService {
-  Future<void> _loadHistoryPage() async {
+  Future<void> _loadHistoryPage({bool reset = false}) async {
     if (_historyLoading) return;
     _historyLoading = true;
     // `loadHistory()` is called straight from `StreakScreen.initState`, so
@@ -24,8 +14,24 @@ extension _StreakServiceReporting on StreakService {
     // pushes the notification past the current build.
     scheduleMicrotask(_notify);
     try {
-      final result = await StreakApiService.getHistory(page: _historyPage + 1);
-      _history.addAll(result.items);
+      final revision = _reportRevision;
+      final session = _sessionRevision;
+      final result =
+          await StreakApiService.getHistory(page: reset ? 1 : _historyPage + 1);
+      if (session != _sessionRevision) return;
+      final latestDay = _overview?.today;
+      if (reset) _history.clear();
+      for (final item in result.items) {
+        final day = revision != _reportRevision &&
+                latestDay != null &&
+                _sameDay(item.date, latestDay.date)
+            ? latestDay
+            : item;
+        _updateHistoryDay(day);
+      }
+      if (revision != _reportRevision && latestDay != null) {
+        _updateHistoryDay(latestDay);
+      }
       _historyPage = result.page;
       _historyHasMore = result.hasMore;
     } on ApiException {
@@ -53,10 +59,11 @@ extension _StreakServiceReporting on StreakService {
     // in the buffer and is sent by the follow-up below.
     if (_reportInFlight) return;
     _reportInFlight = true;
+    final session = _sessionRevision;
     try {
       while (_pendingSeconds > 0) {
-        final sendSeconds = _pendingSeconds;
-        final sendPages = _pendingPages;
+        final sendSeconds = _pendingSeconds.clamp(1, 86400);
+        final sendPages = _pendingPages.clamp(0, 10000);
         final StreakReportResult result;
         try {
           result = await StreakApiService.report(
@@ -74,6 +81,7 @@ extension _StreakServiceReporting on StreakService {
         // were added while the request was in flight are not on the server
         // yet, and `= 0` used to throw them away (reading that "didn't
         // record").
+        if (session != _sessionRevision) return;
         _pendingSeconds -= sendSeconds;
         _pendingPages -= sendPages;
         await _savePending();
@@ -98,28 +106,25 @@ extension _StreakServiceReporting on StreakService {
   /// day of `week`.
   void _applyReport(StreakReportResult result) {
     final current = _overview;
-    if (current == null) return;
-    final completedNow = !current.today.goalMet && result.today.goalMet;
-    _overview = StreakOverview(
-      currentStreak: result.currentStreak,
-      bestStreak: result.bestStreak,
-      goalMinMinutes: current.goalMinMinutes,
-      today: result.today,
-      week: _mergeToday(current.week, result.today),
-      thisMonth: current.thisMonth,
-      lastMonth: current.lastMonth,
-      rewardRules: current.rewardRules,
-    );
+    final completedNow = result.today.goalMet &&
+        (current == null ||
+            !_sameDay(current.today.date, result.today.date) ||
+            !current.today.goalMet);
+    _reportRevision++;
+    _latestReportedDays = result.days;
+    _overview = _overviewWithReport(current, result);
+    _updateHistoryDay(result.today);
+    unawaited(_syncGoalFromServer());
     if (completedNow) {
       unawaited(AnalyticsService.instance.logReadingGoalCompleted(
         pages: result.today.pages,
         minutes: result.today.minutes,
         streak: result.currentStreak,
       ));
-      final context = rootNavigatorKey.currentState?.overlay?.context;
-      if (context != null) {
+      final overlay = rootNavigatorKey.currentState?.overlay;
+      if (overlay != null) {
         StreakGoalCelebration.show(
-          context,
+          overlay,
           minutes: result.today.minutes,
           pages: result.today.pages,
         );
@@ -128,14 +133,23 @@ extension _StreakServiceReporting on StreakService {
   }
 
   List<StreakWeekDay> _mergeToday(List<StreakWeekDay> week, StreakDay today) {
-    return week.map((d) {
-      final sameDay = d.date.year == today.date.year &&
-          d.date.month == today.date.month &&
-          d.date.day == today.date.day;
-      if (!sameDay) return d;
+    final monday = DateTime(today.date.year, today.date.month, today.date.day)
+        .subtract(Duration(days: today.date.weekday - 1));
+    return List.generate(7, (i) {
+      final date = monday.add(Duration(days: i));
+      if (!_sameDay(date, today.date)) {
+        return week.where((d) => _sameDay(d.date, date)).firstOrNull ??
+            StreakWeekDay(
+                weekday: i + 1,
+                date: date,
+                seconds: 0,
+                minutes: 0,
+                pages: 0,
+                goalMet: false);
+      }
       return StreakWeekDay(
-          weekday: d.weekday,
-          date: d.date,
+          weekday: i + 1,
+          date: date,
           seconds: today.seconds,
           minutes: today.minutes,
           pages: today.pages,

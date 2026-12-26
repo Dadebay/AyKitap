@@ -10,8 +10,10 @@ import '../../firebase_options.dart';
 import '../utils/log_redaction.dart';
 import 'auth_api_service.dart';
 import 'auth_session.dart';
+import 'deep_link_service.dart';
 import 'local_notifications_service.dart';
 import 'notification_dedup_service.dart';
+import 'support_service.dart';
 
 /// Push notifications — same singleton pattern as [AnalyticsService].
 /// Firebase itself is already brought up by `AnalyticsService.init()` before
@@ -73,10 +75,11 @@ class FirebaseMessagingService {
   /// its own sync attempt is a no-op then — callers like [OtpVerifyScreen]
   /// call this right after a successful login to close that gap without
   /// waiting for the next [onTokenRefresh] event (which can be days later).
-  Future<void> syncCurrentTokenIfLoggedIn() async {
+  Future<void> syncCurrentTokenIfLoggedIn({bool force = true}) async {
+    _allowTokenRegistration = true;
     try {
       final token = await FirebaseMessaging.instance.getToken();
-      if (token != null) await _syncTokenWithBackend(token);
+      if (token != null) await _syncTokenWithBackend(token, force: force);
     } catch (e) {
       _debugPrintColored('FCM token fetch failed: $e', _AnsiColor.red);
     }
@@ -90,15 +93,36 @@ class FirebaseMessagingService {
   /// same still-current token — PATCHing every time would be a request per
   /// app launch for nothing, so this skips the call when [token] matches
   /// the last one that actually made it to the backend.
-  Future<void> _syncTokenWithBackend(String token) async {
-    if (!await AuthSession.isLoggedIn()) return;
-    if (await AuthSession.getLastSyncedFcmToken() == token) return;
-    try {
-      await AuthApiService.updateFcmToken(fcmToken: token);
-      await AuthSession.saveLastSyncedFcmToken(token);
-    } catch (e) {
-      _debugPrintColored('FCM token sync failed: $e', _AnsiColor.red);
-    }
+  bool _allowTokenRegistration = true;
+  Future<void> _tokenWrites = Future.value();
+  Future<void> _syncTokenWithBackend(String token, {bool force = false}) {
+    return _tokenWrites = _tokenWrites.catchError((_) {}).then((_) async {
+      if (!_allowTokenRegistration || !await AuthSession.isLoggedIn()) return;
+      if (!force && await AuthSession.getLastSyncedFcmToken() == token) return;
+      final owner = await AuthSession.getUserId();
+      try {
+        await AuthApiService.updateFcmToken(fcmToken: token);
+        if (owner == await AuthSession.getUserId()) {
+          await AuthSession.saveLastSyncedFcmToken(token);
+        }
+      } catch (e) {
+        _debugPrintColored('FCM token sync failed: $e', _AnsiColor.red);
+      }
+    });
+  }
+
+  /// Must run before logout invalidates the bearer token. Serialize behind
+  /// registrations so an older pending sync cannot reattach it afterwards.
+  Future<void> unregisterFromBackend() {
+    _allowTokenRegistration = false;
+    return _tokenWrites = _tokenWrites.catchError((_) {}).then((_) async {
+      if (!await AuthSession.isLoggedIn()) return;
+      try {
+        await AuthApiService.updateFcmToken(fcmToken: null);
+      } catch (e) {
+        _debugPrintColored('FCM unregister failed: $e', _AnsiColor.red);
+      }
+    });
   }
 
   Future<void> _printTokens() async {
@@ -107,7 +131,8 @@ class FirebaseMessagingService {
       _debugPrintColored(
           'FCM token: ${fcmToken == null ? 'null' : maskSecret(fcmToken)}',
           _AnsiColor.cyan);
-      if (fcmToken != null) unawaited(_syncTokenWithBackend(fcmToken));
+      if (fcmToken != null)
+        unawaited(_syncTokenWithBackend(fcmToken, force: true));
     } catch (e) {
       _debugPrintColored('FCM token fetch failed: $e', _AnsiColor.red);
     }
@@ -161,6 +186,10 @@ class FirebaseMessagingService {
     // double banner the two-provider setup has to avoid.
     if (oneSignalNotificationId(message.data) != null) return;
 
+    if (message.data['type'] == 'problem_reply') {
+      final id = int.tryParse('${message.data['problem_id']}');
+      if (id != null && id > 0) SupportService.instance.receivedReply(id);
+    }
     final notification = message.notification;
     // iOS now presents the remote message itself (configured in [init]). A
     // second local notification here would create duplicate banners.
@@ -176,12 +205,13 @@ class FirebaseMessagingService {
     LocalNotificationsService.instance.showNotification(
       notification.title,
       notification.body,
-      message.data.toString(),
+      jsonEncode(message.data),
     );
   }
 
   void _onMessageOpenedApp(RemoteMessage message) {
     debugPrint('Notification opened app: ${redactedForLog(message.data)}');
+    unawaited(DeepLinkService.instance.handleNotificationData(message.data));
   }
 }
 

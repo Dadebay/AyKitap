@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/strings/reader_bookmark_strings.dart';
 import '../../../core/localization/strings/reader_notes_strings.dart';
 import '../../../core/services/notes_store.dart';
