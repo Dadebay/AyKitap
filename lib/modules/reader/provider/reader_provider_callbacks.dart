@@ -142,6 +142,7 @@ extension ReaderProviderCallbacks on ReaderProvider {
     _progressMeasured = location.totalPages > 0 || location.progress > 0;
     if (_progressMeasured) _progress = location.progress;
     _currentCfi = location.startCfi;
+    _currentEndCfi = location.endCfi;
     _currentHref = location.href ?? '';
     // Older payloads (and books whose files hold no anchored TOC entries) carry
     // no tocHref; the file is then the whole answer.

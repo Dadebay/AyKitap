@@ -28,13 +28,15 @@ class StorePlanCard extends StatelessWidget {
 
   static const _duration = Duration(milliseconds: 220);
 
-  /// Yearly's own [priceString] is the total for 12 months — this is what
-  /// actually lets someone compare it against the monthly package's price.
-  /// Null for anything already billed monthly (nothing to divide).
+  /// A longer plan's own [priceString] is the total for all its months — this
+  /// is what lets someone compare it against the monthly package's price.
+  /// Null for anything billed monthly or more often (nothing to divide).
   String? get _monthlyEquivalent {
     final product = package.storeProduct;
-    if (product.subscriptionPeriod != 'P1Y') return null;
-    final perMonth = product.price / 12;
+    final months =
+        const {'P3M': 3, 'P6M': 6, 'P1Y': 12}[product.subscriptionPeriod];
+    if (months == null) return null;
+    final perMonth = product.price / months;
     final formatted = NumberFormat.simpleCurrency(name: product.currencyCode)
         .format(perMonth);
     return PaymentStrings.storeMonthlyEquivalent(formatted);

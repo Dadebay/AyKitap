@@ -64,6 +64,7 @@ class ReaderProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// epub.js has counted the book it reports 0 for every position.
   bool _progressMeasured = false;
   String _currentCfi = '';
+  String? _currentEndCfi;
 
   /// When the book last actually moved. Read by [ReaderTapGate] to tell a
   /// scroll or page turn apart from a tap — the WebView's own touch

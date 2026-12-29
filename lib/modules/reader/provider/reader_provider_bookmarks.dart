@@ -10,7 +10,8 @@ extension ReaderProviderBookmarks on ReaderProvider {
   bool get isCurrentPageBookmarked =>
       _bookId != null &&
       _currentCfi.isNotEmpty &&
-      BookmarksStore.instance.isBookmarked(_bookId!, _currentCfi);
+      BookmarksStore.instance.isBookmarked(_bookId!, _currentCfi,
+          endCfi: _currentEndCfi);
 
   /// Toggles a bookmark at the current reading position (CFI). Returns true
   /// if a bookmark was added, false if one was removed.
@@ -20,6 +21,7 @@ extension ReaderProviderBookmarks on ReaderProvider {
       bookId: _bookId!,
       bookTitle: _bookTitle,
       cfi: _currentCfi,
+      endCfi: _currentEndCfi,
       chapterTitle: currentChapterTitle ?? '',
       progress: _progress,
     );

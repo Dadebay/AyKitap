@@ -1021,7 +1021,17 @@ function loadBook(cfi, initialXPath, manager, flow, spread, snap, allowScriptedC
   });
 
   //book location changes callback
+  // A shorter or rotated screen re-lays the book out and epub.js then takes the
+  // start of whatever page results as the new position, so every resize slid
+  // the reader back. Resize to the page they actually turned to instead.
+  var pageAnchor = null;
+  rendition.on("resized", function () {
+    if (pageAnchor) rendition.location = pageAnchor;
+  });
+
   rendition.on("relocated", function (location) {
+    dropStaleSelection();
+    if (!pageHolds(location, pageAnchor)) pageAnchor = location;
     // BLOCK navigation if there's an active selection
     // This is a final safeguard - if something bypassed our other blocks, prevent the navigation
     // BUT: Don't block if the user is actively dragging selection handles (isSelecting is true)
@@ -2155,12 +2165,28 @@ if (window.flutter_inappwebview && window.flutter_inappwebview._platformReady) {
 
 // Helper function to check if there's an active text selection (global version)
 function hasActiveSelection() {
-  // Check our tracking variables first
-  if (isSelecting || lastCfiRange) {
-    return true;
-  }
+  return !!(isSelecting || lastCfiRange) || domHasSelection();
+}
 
-  // Also check actual DOM selection across all content frames
+// The chapter holding a selection can be unloaded before its events report the
+// selection gone. The flags then outlive it and silently block every turn.
+function dropStaleSelection() {
+  if (!(isSelecting || lastCfiRange) || domHasSelection()) return;
+  isSelecting = false;
+  lastCfiRange = null;
+  if (hasSentSelection) window.flutter_inappwebview.callHandler('selectionCleared');
+  hasSentSelection = false;
+}
+
+// Whether the page at `location` contains the place `anchor` starts at.
+function pageHolds(location, anchor) {
+  if (!location || !location.start || !location.end || !anchor) return false;
+  var cfi = new ePub.CFI();
+  return cfi.compare(anchor.start.cfi, location.start.cfi) >= 0 &&
+    cfi.compare(anchor.start.cfi, location.end.cfi) <= 0;
+}
+
+function domHasSelection() {
   try {
     if (typeof rendition !== 'undefined' && rendition) {
       var allContents = rendition.getContents();
@@ -2256,6 +2282,7 @@ function setupRenditionBlocking() {
 // through setPageTransition on the 'displayed' event.
 var _pageTransition = 'scroll';
 var _turnAnimating = false;
+var _queuedTurn = null;
 
 function setPageTransition(mode) {
   _pageTransition = mode || 'scroll';
@@ -2329,7 +2356,12 @@ function _animatedTurn(dir, commit) {
   // ran on epub.js's continuous scrolled flow; it's now a vertical *paginated*
   // mode with its own bottom-to-top tween — see _transitionSpec's 'scroll'
   // case — so it animates like every other paginated turn.)
-  if (_turnAnimating) return Promise.resolve();
+  // One more swipe is remembered and plays next; ignoring it reads as a
+  // screen that did not react.
+  if (_turnAnimating) {
+    _queuedTurn = function () { return _animatedTurn(dir, commit); };
+    return Promise.resolve();
+  }
   _lastNavDirection = dir;
   if (!el || !_pageTransition || _pageTransition === 'none') {
     return commit();
@@ -2359,6 +2391,9 @@ function _animatedTurn(dir, commit) {
     el.style.transformOrigin = '';
     el.style.boxShadow = '';
     _turnAnimating = false;
+    var queued = _queuedTurn;
+    _queuedTurn = null;
+    if (queued) queued();
   };
 
   // Long enough that it never pre-empts a page turn that is merely slow, short
@@ -2533,6 +2568,7 @@ async function rushToChapter(target, tocHref, direction) {
 }
 
 function next() {
+  dropStaleSelection();
   // Block navigation if there's an active selection
   if (hasActiveSelection()) {
     console.log('Blocked next() - selection active');
@@ -2546,6 +2582,7 @@ function next() {
 
 //move to previous page
 function previous() {
+  dropStaleSelection();
   // Block navigation if there's an active selection
   if (hasActiveSelection()) {
     console.log('Blocked previous() - selection active');

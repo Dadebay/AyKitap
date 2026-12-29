@@ -86,13 +86,16 @@ class _StoreSubscriptionScreenState extends State<StoreSubscriptionScreen> {
     });
     final offerings = await context.read<RevenueCatService>().getOfferings();
     final all = offerings?.current?.availablePackages ?? const <Package>[];
-    // Yearly first — it's the plan worth defaulting to, same as the TMT
+    // Longest first — yearly is the plan worth defaulting to, same as the TMT
     // screen's [bestSubscriptionPlanIndex].
     final packages = [...all]..sort((a, b) {
         int rank(Package p) => switch (p.packageType) {
               PackageType.annual => 0,
-              PackageType.monthly => 1,
-              _ => 2,
+              PackageType.sixMonth => 1,
+              PackageType.threeMonth => 2,
+              PackageType.monthly => 3,
+              PackageType.weekly => 4,
+              _ => 5,
             };
         return rank(a).compareTo(rank(b));
       });
@@ -221,7 +224,10 @@ class _StoreSubscriptionScreenState extends State<StoreSubscriptionScreen> {
 
   String _labelFor(Package package) => switch (package.packageType) {
         PackageType.annual => PaymentStrings.planYearly,
+        PackageType.sixMonth => PaymentStrings.plan6Months,
+        PackageType.threeMonth => PaymentStrings.plan3Months,
         PackageType.monthly => PaymentStrings.planMonthly,
+        PackageType.weekly => PaymentStrings.planWeekly,
         _ => package.storeProduct.title,
       };
 

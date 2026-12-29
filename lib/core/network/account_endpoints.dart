@@ -19,8 +19,8 @@ class AccountEndpoints {
   /// balance to the registered user at `phone`. See [isUserExists].
   static const String sendToFriend = '/users/send-to-friend';
 
-  /// POST — foreground seconds spent anywhere in the app (`{"seconds": 60}`,
-  /// 1..7200), which the admin dashboard's "most active users" widget is
+  /// POST — foreground seconds spent anywhere in the app (`{"seconds": 60,
+  /// "platform": "ios"}`, 1..7200 seconds, `ios` or `android`), which the admin dashboard's "most active users" widget is
   /// built from. Distinct from `StreakEndpoints.streakReport`, which counts
   /// *reading* time only.
   ///

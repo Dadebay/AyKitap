@@ -44,8 +44,32 @@ class BookmarksStore extends ChangeNotifier {
     return List.unmodifiable(list);
   }
 
-  bool isBookmarked(int bookId, String cfi) =>
-      _bookmarks.any((b) => b.bookId == bookId && b.cfi == cfi);
+  /// [endCfi] is where the visible EPUB page ends: a mark anywhere on the page
+  /// counts, since a new font size or screen starts pages at other places.
+  bool isBookmarked(int bookId, String cfi, {String? endCfi}) =>
+      _bookmarks.any((b) => _isOnPage(b, bookId, cfi, endCfi));
+
+  static bool _isOnPage(
+          Bookmark b, int bookId, String cfi, String? endCfi) =>
+      b.bookId == bookId &&
+      (b.cfi == cfi ||
+          (endCfi != null &&
+              compareCfi(b.cfi, cfi) >= 0 &&
+              compareCfi(b.cfi, endCfi) <= 0));
+
+  /// Order of two EPUB positions such as `epubcfi(/6/10!/4/2[id]/1:33)`.
+  @visibleForTesting
+  static int compareCfi(String a, String b) {
+    List<int> steps(String cfi) => RegExp(r'\d+')
+        .allMatches(cfi.replaceAll(RegExp(r'\[[^\]]*\]'), ''))
+        .map((m) => int.parse(m[0]!))
+        .toList();
+    final x = steps(a), y = steps(b);
+    for (var i = 0; i < x.length && i < y.length; i++) {
+      if (x[i] != y[i]) return x[i].compareTo(y[i]);
+    }
+    return x.length.compareTo(y.length);
+  }
 
   /// Adds the page if it isn't marked yet, removes it if it is. Returns true
   /// when a bookmark was added.
@@ -55,12 +79,11 @@ class BookmarksStore extends ChangeNotifier {
     required String cfi,
     required String chapterTitle,
     required double progress,
+    String? endCfi,
   }) async {
     if (cfi.isEmpty) return false;
-    final existing =
-        _bookmarks.where((b) => b.bookId == bookId && b.cfi == cfi).toList();
-    if (existing.isNotEmpty) {
-      _bookmarks.removeWhere((b) => b.bookId == bookId && b.cfi == cfi);
+    if (isBookmarked(bookId, cfi, endCfi: endCfi)) {
+      _bookmarks.removeWhere((b) => _isOnPage(b, bookId, cfi, endCfi));
       await _persist();
       notifyListeners();
       return false;

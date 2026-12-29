@@ -46,6 +46,7 @@ const turnContext = {
   document: { getElementById: () => viewer },
   _pageTransition: 'slide',
   _turnAnimating: false,
+  _queuedTurn: null,
   _lastNavDirection: 0,
   _transitionSpec: () => ({
     outMs: 200, inMs: 230, out: 'translateX(-100%)',
@@ -63,6 +64,23 @@ turnContext._animatedTurn(1, () => { commits++; return Promise.resolve(); });
 assert.equal(commits, 0, 'a second turn must not commit during animation');
 assert.equal(scheduled.length, timerCount, 'a second turn must not add animations');
 assert.equal(turnContext._lastNavDirection, 1);
+assert.ok(turnContext._queuedTurn, 'the second turn waits instead of being lost');
+
+// A selection whose chapter was unloaded must not keep blocking page turns.
+const staleContext = {
+  isSelecting: false, lastCfiRange: 'epubcfi(/6/2!/4/2)', hasSentSelection: true,
+  rendition: { getContents: () => [] },
+  cleared: 0,
+  window: { flutter_inappwebview: { callHandler() { staleContext.cleared++; } } },
+};
+vm.createContext(staleContext);
+vm.runInContext(source.slice(
+  source.indexOf('function hasActiveSelection()'),
+  source.indexOf('// Store original rendition methods')), staleContext);
+assert.equal(staleContext.hasActiveSelection(), true);
+staleContext.dropStaleSelection();
+assert.equal(staleContext.hasActiveSelection(), false);
+assert.equal(staleContext.cleared, 1, 'Flutter hears that the selection is gone');
 
 // Some WebViews have already dispatched platform-ready before this script
 // runs. Exercise both orders using the production bootstrap, not a copy.

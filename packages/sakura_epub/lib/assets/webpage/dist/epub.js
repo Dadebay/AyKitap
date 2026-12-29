@@ -3993,6 +3993,10 @@ class default_DefaultViewManager {
       // Move to correct place within the section, if needed
       if (target) {
         try {
+          // aykitap patch: the chapter was measured before the reader's font
+          // was applied. Too narrow, it cannot scroll to its last pages and
+          // the target lands on an earlier one.
+          view.expand();
           let offset = view.locationOf(target);
           let width = view.width();
           this.moveTo(offset, width);
@@ -8110,6 +8114,7 @@ class rendition_Rendition {
    * @param  {int} [min] min width to use spreads at
    */
   spread(spread, min) {
+    const changed = this.settings.spread !== spread;
     this.settings.spread = spread;
     if (min) {
       this.settings.minSpreadWidth = min;
@@ -8118,7 +8123,15 @@ class rendition_Rendition {
       this._layout.spread(spread, min);
     }
     if (this.manager && this.manager.isRendered()) {
-      this.manager.updateLayout();
+      if (this.location && this.location.start) {
+        // Re-laying out in place leaves the scroll offset between two pages and
+        // makes the window's own resize a no-op, so go through resize(), which
+        // shows the reader's page again.
+        if (changed) this.manager._stageSize = undefined;
+        this.manager.resize();
+      } else {
+        this.manager.updateLayout();
+      }
     }
   }
 
@@ -10215,7 +10228,22 @@ class continuous_ContinuousViewManager extends managers_default["a" /* default *
     let delta = this.layout.props.name === "pre-paginated" && this.layout.props.spread ? this.layout.props.delta * 2 : this.layout.props.delta;
     if (!this.views.length) return;
     if (this.isPaginated && this.settings.axis === "horizontal") {
+      var before = this.container.scrollLeft;
       this.scrollBy(delta, 0, true);
+      if (this.container.scrollLeft === before) {
+        // aykitap patch: the neighbouring chapter is still loading, so there
+        // was nowhere to scroll. Turn once it is in place, don't drop the turn.
+        this.ignore = false;
+        return this.q.enqueue(function () {
+          this.scrollLeft = this.container.scrollLeft; // else a scroll event behind
+          return this.check();
+        }.bind(this)).then(function () {
+          this.scrollBy(delta, 0, true);
+          this.q.enqueue(function () {
+            return this.check();
+          }.bind(this));
+        }.bind(this));
+      }
     } else {
       this.scrollBy(0, this.layout.height, true);
     }
@@ -10227,7 +10255,22 @@ class continuous_ContinuousViewManager extends managers_default["a" /* default *
     let delta = this.layout.props.name === "pre-paginated" && this.layout.props.spread ? this.layout.props.delta * 2 : this.layout.props.delta;
     if (!this.views.length) return;
     if (this.isPaginated && this.settings.axis === "horizontal") {
+      var before = this.container.scrollLeft;
       this.scrollBy(-delta, 0, true);
+      if (this.container.scrollLeft === before) {
+        // aykitap patch: the neighbouring chapter is still loading, so there
+        // was nowhere to scroll. Turn once it is in place, don't drop the turn.
+        this.ignore = false;
+        return this.q.enqueue(function () {
+          this.scrollLeft = this.container.scrollLeft; // else a scroll event behind
+          return this.check();
+        }.bind(this)).then(function () {
+          this.scrollBy(-delta, 0, true);
+          this.q.enqueue(function () {
+            return this.check();
+          }.bind(this));
+        }.bind(this));
+      }
     } else {
       this.scrollBy(0, -this.layout.height, true);
     }

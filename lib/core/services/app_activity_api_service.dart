@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import '../network/account_endpoints.dart';
 import '../network/dio_client.dart';
@@ -31,8 +32,11 @@ class AppActivityApiService {
 
   static Future<AppActivityDelivery> report({required int seconds}) async {
     try {
-      await DioClient.instance
-          .post(AccountEndpoints.appActivity, data: {'seconds': seconds});
+      await DioClient.instance.post(AccountEndpoints.appActivity, data: {
+        'seconds': seconds,
+        // 'ios' or 'android', for the admin panel's phone split.
+        'platform': defaultTargetPlatform.name.toLowerCase(),
+      });
       return AppActivityDelivery.delivered;
     } on DioException catch (e) {
       switch (e.type) {

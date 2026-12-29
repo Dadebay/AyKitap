@@ -18,6 +18,19 @@ const _yearly = Package(
   StoreProduct('aykitap_yearly:yearly', '', 'Yearly', 9.99, r'$9.99', 'USD'),
   _context,
 );
+const _shorter = [
+  Package('weekly', PackageType.weekly,
+      StoreProduct('w', '', 'W', 1, r'$1.00', 'USD'), _context),
+  Package('monthly', PackageType.monthly,
+      StoreProduct('m', '', 'M', 3, r'$3.00', 'USD'), _context),
+  Package(
+      'three',
+      PackageType.threeMonth,
+      StoreProduct('q', '', 'Q', 6, r'$6.00', 'USD', subscriptionPeriod: 'P3M'),
+      _context),
+  Package('six', PackageType.sixMonth,
+      StoreProduct('h', '', 'H', 10, r'$10.00', 'USD'), _context),
+];
 const _offering = Offering('default', '', {}, [_yearly]);
 const _offerings = Offerings({'default': _offering}, current: _offering);
 
@@ -50,6 +63,7 @@ class _FakeClient implements RevenueCatClient {
   CustomerInfo info = _customerInfo();
   CustomerInfo afterPurchase = _customerInfo();
   bool cancelled = false;
+  Offerings offerings = _offerings;
 
   @override
   Future<void> configure(String apiKey, {required bool debugLogging}) async {}
@@ -67,7 +81,7 @@ class _FakeClient implements RevenueCatClient {
   Future<CustomerInfo> logOut() async => info;
 
   @override
-  Future<Offerings?> getOfferings() async => _offerings;
+  Future<Offerings?> getOfferings() async => offerings;
 
   @override
   Future<CustomerInfo?> purchasePackage(Package package) async =>
@@ -134,6 +148,25 @@ void main() {
     expect(find.text(PaymentStrings.subscriptionSuccessTitle), findsNothing);
     await tester.pump(const Duration(seconds: 4));
     await _drain(tester);
+  });
+
+  testWidgets('every plan length has its name, longest first', (tester) async {
+    const all = Offering('default', '', {}, [..._shorter, _yearly]);
+    await _pump(
+        tester,
+        _FakeClient()
+          ..offerings = const Offerings({'default': all}, current: all));
+    double top(String label) => tester.getTopLeft(find.text(label)).dy;
+    final tops = [
+      PaymentStrings.planYearly,
+      PaymentStrings.plan6Months,
+      PaymentStrings.plan3Months,
+      PaymentStrings.planMonthly,
+      PaymentStrings.planWeekly,
+    ].map(top).toList();
+    expect(tops, [...tops]..sort());
+    expect(find.text(PaymentStrings.storeMonthlyEquivalent(r'$2.00')),
+        findsOneWidget);
   });
 
   testWidgets('a cancelled purchase shows nothing', (tester) async {

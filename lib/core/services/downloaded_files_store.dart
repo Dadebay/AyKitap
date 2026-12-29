@@ -179,3 +179,36 @@ class DownloadedFilesStore extends ChangeNotifier {
         _kKey, _entries.map((e) => jsonEncode(e.toJson())).toList());
   }
 }
+
+/// Whether [path] is a whole EPUB: its zip index is intact and lists the
+/// container every reader starts from. Cheap — only the end of the file is read.
+Future<bool> isEpubFile(String path) async {
+  final file = File(path);
+  if (!await file.exists()) return false;
+  final handle = await file.open();
+  try {
+    final length = await handle.length();
+    // The index's own footer, 22 bytes plus a comment of up to 64 KB.
+    final tailStart = length > 65557 ? length - 65557 : 0;
+    await handle.setPosition(tailStart);
+    final tail = await handle.read(length - tailStart);
+    var end = tail.length - 22;
+    while (end >= 0 &&
+        !(tail[end] == 0x50 &&
+            tail[end + 1] == 0x4b &&
+            tail[end + 2] == 5 &&
+            tail[end + 3] == 6)) {
+      end--;
+    }
+    if (end < 0) return false;
+    final indexSize =
+        ByteData.sublistView(tail).getUint32(end + 12, Endian.little);
+    final indexStart = tailStart + end - indexSize;
+    if (indexStart < 0) return false;
+    await handle.setPosition(indexStart);
+    final index = latin1.decode(await handle.read(indexSize));
+    return index.startsWith('PK') && index.contains('META-INF/container.xml');
+  } finally {
+    await handle.close();
+  }
+}

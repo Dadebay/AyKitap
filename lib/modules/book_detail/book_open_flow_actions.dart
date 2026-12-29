@@ -56,7 +56,16 @@ extension _BookOpenFlowActions on BookOpenFlow {
 
     await filesStore.load();
 
-    final existing = filesStore.best(book.id);
+    var existing = filesStore.best(book.id);
+    if (existing != null &&
+        existing.format == 'epub' &&
+        !await isEpubFile(existing.path)) {
+      // Nothing can open it, and "Open again" would only reuse the same broken
+      // copy: fetch the book afresh.
+      final broken = File(existing.path);
+      if (await broken.exists()) await broken.delete();
+      existing = null;
+    }
     String path;
     String format;
 
