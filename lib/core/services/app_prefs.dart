@@ -9,6 +9,11 @@ class AppPrefs {
   static const _kOnboardingSeen = 'onboarding_seen';
   static const _kNotificationPromptSeen = 'notification_prompt_seen';
   static const _kNotificationsEnabled = 'notifications_enabled';
+  static const _kBuddyEnabled = 'buddy_enabled';
+  static const _kBuddyKind = 'buddy_kind';
+  static const _kBuddyPromptSeen = 'buddy_prompt_seen';
+  static const _kBuddyBookDay = 'buddy_book_day';
+  static const _kBuddyMemory = 'buddy_memory_v1';
 
   static Future<bool> isOnboardingSeen() async {
     final prefs = await SharedPreferences.getInstance();
@@ -52,5 +57,57 @@ class AppPrefs {
   static Future<void> setNotificationsEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kNotificationsEnabled, value);
+  }
+
+  static Future<bool> isBuddyEnabled() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kBuddyEnabled) ?? true;
+  }
+
+  static Future<void> setBuddyEnabled(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBuddyEnabled, value);
+  }
+
+  static Future<String?> getBuddyKind() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kBuddyKind);
+  }
+
+  static Future<void> setBuddyKind(String value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBuddyKind, value);
+  }
+
+  static Future<bool> isBuddyPromptSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(_kBuddyPromptSeen) ?? false;
+  }
+
+  static Future<void> setBuddyPromptSeen() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_kBuddyPromptSeen, true);
+  }
+
+  /// The `buddyDay` on which the buddy last recommended its book.
+  static Future<int?> getBuddyBookDay() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getInt(_kBuddyBookDay);
+  }
+
+  static Future<void> setBuddyBookDay(int day) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt(_kBuddyBookDay, day);
+  }
+
+  /// JSON owned by `BuddyMemory`.
+  static Future<String?> getBuddyMemory() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kBuddyMemory);
+  }
+
+  static Future<void> setBuddyMemory(String json) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBuddyMemory, json);
   }
 }

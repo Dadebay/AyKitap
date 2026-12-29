@@ -27,11 +27,15 @@ class BookRecommendationService {
     );
   }
 
-  Future<LibraryBook?> suggest(int finishedBookId) async {
+  Future<LibraryBook?> suggest(int finishedBookId,
+      {Set<int> exclude = const {}}) async {
     final finished = await _loadBook(finishedBookId);
     for (final genre in finished.genres) {
       final candidates = await _loadGenreBooks(genre.id, finished.languageId);
-      final recommendation = _pickDifferentBook(finished, candidates);
+      final recommendation = _pickDifferentBook(finished, [
+        for (final book in candidates)
+          if (!exclude.contains(book.id)) book,
+      ]);
       if (recommendation != null) return recommendation;
     }
     // No verified category match is better than another edition of the same

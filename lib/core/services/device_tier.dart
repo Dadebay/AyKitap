@@ -22,7 +22,15 @@ abstract final class DeviceTier {
 
   static bool get isLowEnd => _lowEnd;
 
-  /// Total RAM in MB when it could be read (Android only), else null.
+  /// Whether the wandering buddy may be used here: phones sold as 4 GB or more.
+  static bool get canShowBuddy => !_lowEnd && hasRamForBuddy(_totalRamMb);
+
+  /// A "4 GB" phone reports 3.5–3.8 GB, a "3 GB" one at most 2.9 GB. RAM that
+  /// could not be read does not count against the phone.
+  @visibleForTesting
+  static bool hasRamForBuddy(int? ramMb) => ramMb == null || ramMb >= 3300;
+
+  /// Total RAM in MB when it could be read, else null.
   static int? get totalRamMb => _totalRamMb;
 
   /// Animation speed-up applied to every Ticker-driven animation (implicit
@@ -45,6 +53,12 @@ abstract final class DeviceTier {
         _lowEnd = low;
       } catch (_) {
         _lowEnd = false;
+      }
+    } else if (Platform.isIOS) {
+      try {
+        _totalRamMb = (await DeviceInfoPlugin().iosInfo).physicalRamSize;
+      } catch (_) {
+        // Unknown RAM: treated as enough.
       }
     }
     if (_lowEnd) timeDilation = _lowEndTimeDilation;

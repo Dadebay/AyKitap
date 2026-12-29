@@ -32,6 +32,10 @@ import 'widgets/contact_us_sheet.dart';
 import 'widgets/language_sheet.dart';
 import 'widgets/settings_confirm_dialog.dart';
 import 'widgets/settings_tiles.dart';
+import '../../core/localization/strings/buddy_strings.dart';
+import '../../core/widgets/app_buddy.dart';
+import '../../core/services/device_tier.dart';
+import 'buddy_screen.dart';
 import '../../core/services/home_screen_widget_service.dart';
 
 /// Sazlamalar — TZ 8.6.
@@ -255,6 +259,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         leadingValue: flagFor(language, size: 22),
                         onTap: _pickLanguage,
                       ),
+                      if (DeviceTier.canShowBuddy)
+                        ListenableBuilder(
+                          listenable:
+                              Listenable.merge([buddyEnabled, buddyKind]),
+                          builder: (_, __) => NavTile(
+                            icon: HugeIcons.strokeRoundedSmile,
+                            label: BuddyStrings.settingsLabel,
+                            value: buddyEnabled.value
+                                ? BuddyStrings.name(buddyKind.value)
+                                : BuddyStrings.hidden,
+                            onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const BuddyScreen())),
+                          ),
+                        ),
                     ]),
                     if (widget.isLoggedIn) ...[
                       const SizedBox(height: 16),

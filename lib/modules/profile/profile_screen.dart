@@ -27,7 +27,11 @@ import '../auth/phone_login_screen.dart';
 import '../main_nav/widgets/wheel_nav_bar.dart';
 import '../payment/open_subscription_screen.dart';
 import '../streak/streak_screen.dart';
+import '../../core/localization/strings/buddy_strings.dart';
+import '../../core/services/device_tier.dart';
+import '../../core/widgets/app_buddy.dart';
 import 'balance_screen.dart';
+import 'buddy_screen.dart';
 import 'book_suggestions_screen.dart';
 import 'edit_profile_screen.dart';
 import 'notes_screen.dart';
@@ -157,6 +161,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         _buildStreakSection(context),
                         const SizedBox(height: 12),
                         _buildSettingsEntry(context),
+                        ..._buildBuddyEntry(context),
                         const SizedBox(height: 12),
                         _buildNotesButton(context),
                         const SizedBox(height: 12),
@@ -170,6 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                         LoggedOutSection(onLogin: _startLogin),
                         const SizedBox(height: 24),
                         _buildSettingsEntry(context),
+                        ..._buildBuddyEntry(context),
                       ],
               )),
       ),
@@ -234,6 +240,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                   const SizedBox(height: 12),
                   pair(
                       _buildSettingsEntry(context), _buildNotesButton(context)),
+                  ..._buildBuddyEntry(context),
                   const SizedBox(height: 12),
                   pair(_buildBookRequestButton(context),
                       _buildSupportEntry(context)),

@@ -11,6 +11,8 @@ import '../../core/services/incoming_file_service.dart';
 import '../../core/services/notification_permission_flow.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
+import '../../core/widgets/app_buddy.dart';
+import '../../core/widgets/buddy_picker.dart';
 import '../../core/widgets/update_available_sheet.dart';
 import '../home/home_screen.dart';
 import '../library/library_screen.dart';
@@ -107,39 +109,28 @@ class _MainNavScreenState extends State<MainNavScreen>
     DeepLinkService.instance.init();
     // After the splash: iOS announces an icon change with an alert.
     // shortcut: checked once per launch; an app left open across 1 Dec or
-    // 14 Jan switches on its next start.
+    // 8 Jan switches on its next start.
     unawaited(syncAppIcon());
-    _scheduleNotificationPrompt();
-    _scheduleUpdateCheck();
+    _scheduleStartupPrompts();
   }
 
-  /// The one-time notification explanation, deliberately not on the first
-  /// frame: it must not land over the splash or the moment Home appears. See
-  /// [NotificationPermissionFlow] for why the native prompt is gated behind
-  /// it at all.
-  void _scheduleNotificationPrompt() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(NotificationPermissionFlow.settleDelay, () {
-        if (!mounted) return;
-        NotificationPermissionFlow.maybeShow(context);
-      });
-    });
-  }
-
-  /// Offers the store's newer build, if there is one — see
-  /// [UpdateAvailableSheet].
+  /// Everything that opens over Home by itself, strictly one after another so
+  /// no two ever stack: the notification explanation, the buddy choice, then
+  /// the store update offer.
   ///
-  /// Queued *after* the notification prompt rather than beside it: both are
-  /// sheets over Home, and two arriving together would stack one on the
-  /// other on a reader's very first launch. The delay is the notification
-  /// flow's own settle delay again, so the update sheet lands after that one
-  /// has been seen and dismissed.
-  void _scheduleUpdateCheck() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(NotificationPermissionFlow.settleDelay * 2, () {
-        if (!mounted) return;
-        UpdateAvailableSheet.maybeShow(context);
-      });
+  /// Deliberately not on the first frame: nothing may land over the splash or
+  /// the moment Home appears. See [NotificationPermissionFlow] for why the
+  /// native prompt is gated behind an explanation at all.
+  void _scheduleStartupPrompts() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(NotificationPermissionFlow.settleDelay);
+      if (!mounted) return;
+      await NotificationPermissionFlow.maybeShow(context);
+      if (!mounted) return;
+      await maybeShowBuddyPicker(context);
+      await Future<void>.delayed(NotificationPermissionFlow.settleDelay);
+      if (!mounted) return;
+      await UpdateAvailableSheet.maybeShow(context);
     });
   }
 
@@ -207,7 +198,12 @@ class _MainNavScreenState extends State<MainNavScreen>
     return Scaffold(
       backgroundColor: AppColors.bg,
       extendBody: true,
-      body: _buildAnimatedBody(),
+      body: Stack(fit: StackFit.expand, children: [
+        _buildAnimatedBody(),
+        // Not over the keyboard: it would stand on top of what is typed.
+        if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          AppBuddy(bottomInset: WheelNavBar.clearance(context)),
+      ]),
       bottomNavigationBar: WheelNavBar(
         selectedIndex: _selectedIndex,
         onTap: _onTap,

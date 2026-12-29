@@ -8,8 +8,8 @@ void main() {
     for (final year in [2026, 2027, 2031]) {
       expect(isNewYearSeason(DateTime(year, 11, 30, 23, 59)), isFalse);
       expect(isNewYearSeason(DateTime(year, 12, 1)), isTrue);
-      expect(isNewYearSeason(DateTime(year + 1, 1, 13, 23, 59)), isTrue);
-      expect(isNewYearSeason(DateTime(year + 1, 1, 14)), isFalse);
+      expect(isNewYearSeason(DateTime(year + 1, 1, 7, 23, 59)), isTrue);
+      expect(isNewYearSeason(DateTime(year + 1, 1, 8)), isFalse);
     }
   });
 

@@ -87,6 +87,24 @@ extension _ProfileScreenEntries on _ProfileScreenState {
     );
   }
 
+  /// Comes with its own gap above, as it is left out on weaker phones.
+  List<Widget> _buildBuddyEntry(BuildContext context) => [
+        if (DeviceTier.canShowBuddy) ...[
+          const SizedBox(height: 12),
+          ListenableBuilder(
+            listenable: Listenable.merge([buddyEnabled, buddyKind]),
+            builder: (context, _) => ProfileEntryCard(
+              leading: profileIconCircle(HugeIcons.strokeRoundedSmile),
+              title: BuddyStrings.settingsLabel,
+              subtitle: buddyEnabled.value
+                  ? BuddyStrings.name(buddyKind.value)
+                  : BuddyStrings.hidden,
+              onTap: () => context.push(const BuddyScreen()),
+            ),
+          ),
+        ],
+      ];
+
   Widget _buildNotesButton(BuildContext context) {
     return ProfileEntryCard(
       leading: profileIconCircle(HugeIcons.strokeRoundedNote01),
