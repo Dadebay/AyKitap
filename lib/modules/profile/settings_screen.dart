@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -14,11 +14,13 @@ import '../../core/services/auth_api_service.dart';
 import '../../core/services/auth_session.dart';
 import '../../core/services/book_access_service.dart';
 import '../../core/services/firebase_auth_service.dart';
+import '../../core/services/firebase_messaging_service.dart';
+import '../../core/services/support_service.dart';
+import '../../core/services/streak_service.dart';
 import '../../core/services/notification_permission_flow.dart';
 import '../../core/services/onesignal_service.dart';
 import '../../core/services/purchase_mode_service.dart';
 import '../../core/services/revenue_cat_service.dart';
-import '../../core/services/storage_cleaner.dart';
 import '../../core/services/subscription_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/theme_controller.dart';
@@ -30,6 +32,7 @@ import 'widgets/contact_us_sheet.dart';
 import 'widgets/language_sheet.dart';
 import 'widgets/settings_confirm_dialog.dart';
 import 'widgets/settings_tiles.dart';
+import '../../core/services/home_screen_widget_service.dart';
 
 /// Sazlamalar — TZ 8.6.
 /// The "Çykmak" / "Hasaby poz" group only makes sense for a signed-in
@@ -50,36 +53,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _notificationsEnabled = false;
   bool _notificationsBusy = true;
 
-  // Size of what "Keşi arassala" would remove; null while being measured.
-  int? _cacheBytes;
-  bool _clearingCache = false;
-
   @override
   void initState() {
     super.initState();
     _refreshNotificationState();
-    _loadCacheSize();
   }
-
-  Future<void> _loadCacheSize() async {
-    final bytes = await StorageCleaner.cacheBytes();
-    if (mounted) setState(() => _cacheBytes = bytes);
-  }
-
-  Future<void> _clearCache() async {
-    if (_clearingCache) return;
-    setState(() => _clearingCache = true);
-    final freed = await StorageCleaner.clearCaches();
-    if (!mounted) return;
-    setState(() => _clearingCache = false);
-    await _loadCacheSize();
-    if (!mounted) return;
-    context.showAppSnackBar(SettingsStrings.cacheCleared(
-        (freed / (1024 * 1024)).toStringAsFixed(1)));
-  }
-
-  static String _fmtMb(int? bytes) =>
-      bytes == null ? '…' : '${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
 
   Future<void> _refreshNotificationState() async {
     final enabled = await NotificationPermissionFlow.isEnabled();
@@ -149,6 +127,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // rather than changed, since fixing that is a behaviour change outside
   // this refactor's scope.
   Future<void> _clearSessionAndClose() async {
+    await FirebaseMessagingService.instance.unregisterFromBackend();
+    SupportService.instance.clear();
+    StreakService.instance.clearForSignedOutUser();
+    // Signed out: the next person must not see this account's streak.
+    unawaited(HomeScreenWidgetService.syncStreak(
+      streak: 0,
+      bestStreak: 0,
+      todayPages: 0,
+      goalMinutes: 15,
+      weekRead: List.filled(7, false),
+    ));
     await _notifyBackendLogout();
     await AuthSession.clearToken();
     // Drop the cached /users/me record too, so the next account doesn't
@@ -302,12 +291,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           enabled: !_notificationsBusy,
                           onChanged: _setNotifications,
                         ),
-                      ),
-                      NavTile(
-                        icon: HugeIcons.strokeRoundedCleaningBucket,
-                        label: SettingsStrings.clearCache,
-                        value: _clearingCache ? '…' : _fmtMb(_cacheBytes),
-                        onTap: _clearCache,
                       ),
                       NavTile(
                           icon: HugeIcons.strokeRoundedCustomerService01,

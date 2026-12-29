@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/models/author_detail.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../home/widgets/catalog_author_avatar.dart';

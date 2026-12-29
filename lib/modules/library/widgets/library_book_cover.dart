@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 import '../../../core/models/library_book.dart';
@@ -102,7 +102,7 @@ class LibraryBookCover extends StatelessWidget {
                 child: image != null && image.isNotEmpty
                     ? NetworkCoverImage(
                         url: ApiConfig.resolveImageUrl(image),
-                        placeholder: (_) => _CoverPlaceholder())
+                        shimmer: true, placeholder: (_) => _CoverPlaceholder())
                     : _CoverPlaceholder(),
               ),
             ),

@@ -143,7 +143,8 @@ extension _ApiBooksTabActions on _ApiBooksTabState {
   /// *like* would be heavier than the action deserves.
   Future<void> _unfavorite(LibraryBook book) async {
     await _remove(book, ShelfRemoval.favorite,
-        LibraryStrings.removedFromFavorites(book.name));
+        LibraryStrings.removedFromFavorites(book.name),
+        removeDownload: false);
   }
 
   /// Drops the cover from this shelf as soon as the call succeeds rather
@@ -152,9 +153,15 @@ extension _ApiBooksTabActions on _ApiBooksTabState {
   /// also sits behind the reading shelf's filter). A failed call leaves the
   /// shelf untouched and shows the server's reason.
   Future<void> _remove(
-      LibraryBook book, ShelfRemoval removal, String successMessage) async {
+      LibraryBook book, ShelfRemoval removal, String successMessage,
+      {bool removeDownload = true}) async {
     try {
-      await removal.apply(book.id);
+      final image = book.image;
+      await removal.apply(book.id,
+          removeDownload: removeDownload,
+          coverUrl: image != null && image.isNotEmpty
+              ? ApiConfig.resolveImageUrl(image)
+              : null);
       if (!mounted) return;
       _setState(() {
         _books = [...?_books?.where((b) => b.id != book.id)];

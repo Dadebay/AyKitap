@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/localization/strings/library_strings.dart';
 import '../../core/models/library_book.dart';
 import '../../core/services/book_list_api_service.dart';
@@ -7,25 +7,27 @@ import '../../core/services/finished_books_sync_service.dart';
 import '../../core/services/reading_books_store.dart';
 import '../../core/theme/app_colors.dart';
 import 'widgets/api_books_tab.dart';
+import 'widgets/downloaded_tab.dart';
 import 'widgets/own_books_tab.dart';
 import 'widgets/shelf_delete.dart';
 
-/// Kitaplagrym Sahypasy — TZ section 7. Five tabs on a "shelf" style page.
+/// Kitaplagrym Sahypasy — TZ section 7. Six tabs on a "shelf" style page.
 class LibraryScreen extends StatefulWidget {
-  static const tabCount = 5;
+  static const tabCount = 6;
 
   static const readingOpensLocalFilesWhenOffline = true;
 
   static List<String> get tabLabels => [
         LibraryStrings.tabReading,
+        LibraryStrings.tabDownloaded,
         LibraryStrings.tabFinished,
         LibraryStrings.tabPurchased,
         LibraryStrings.tabFavorites,
         LibraryStrings.tabOwnBooks,
       ];
 
-  /// The shelf to show on first entry. Reading is also the offline catalogue
-  /// shelf now, so both normal and offline navigation start at index zero.
+  /// The shelf to show on first entry. Normal navigation starts at Reading;
+  /// downloaded catalogue files also have their own separate shelf.
   final int initialTabIndex;
 
   const LibraryScreen({super.key, this.initialTabIndex = 0})
@@ -116,6 +118,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     sortByLastOpened: true,
                     removal: ShelfRemoval.reading,
                   ),
+                  const DownloadedTab(),
                   ApiBooksTab(
                     fetcher: () => BookListApiService.listBooks(
                       myBooks: true,

@@ -211,6 +211,21 @@ class AppBootstrapService {
 
   static Future<void> _defaultSyncHomeScreenWidgets() {
     final lastRead = LastReadBookStore.instance.book;
+    final coverUrl = lastRead?.image == null
+        ? null
+        : ApiConfig.resolveImageUrl(lastRead!.image!);
+    if (!StreakService.instance.hasData) {
+      // Offline launch: refresh the book, leave the last known streak alone.
+      return HomeScreenWidgetService.syncBook(
+        bookId: lastRead?.bookId,
+        title: lastRead?.title,
+        author: lastRead?.author,
+        page: lastRead?.page ?? 0,
+        pageCount: lastRead?.pageCount,
+        coverUrl: coverUrl,
+        updateCover: true,
+      );
+    }
     return HomeScreenWidgetService.sync(
       bookId: lastRead?.bookId,
       title: lastRead?.title,
@@ -222,9 +237,7 @@ class AppBootstrapService {
       todayPages: StreakService.instance.todayPages,
       goalMinutes: StreakService.instance.goalMinMinutes,
       weekRead: StreakService.instance.weekRead,
-      coverUrl: lastRead?.image == null
-          ? null
-          : ApiConfig.resolveImageUrl(lastRead!.image!),
+      coverUrl: coverUrl,
     );
   }
 

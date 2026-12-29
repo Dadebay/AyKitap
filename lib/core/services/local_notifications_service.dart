@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+
+import 'deep_link_service.dart';
 
 /// Displays push notifications as native local notifications while the app
 /// is in the foreground — [FirebaseMessaging.onMessage] fires but, unlike
@@ -33,12 +38,28 @@ class LocalNotificationsService {
       requestSoundPermission: false,
     );
     await _plugin.initialize(
-        const InitializationSettings(android: androidInit, iOS: iosInit));
+        const InitializationSettings(android: androidInit, iOS: iosInit),
+        onDidReceiveNotificationResponse: (response) =>
+            handlePayload(response.payload));
     await _plugin
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(_androidChannel);
     _initialized = true;
+    final launch = await _plugin.getNotificationAppLaunchDetails();
+    if (launch?.didNotificationLaunchApp == true) {
+      handlePayload(launch?.notificationResponse?.payload);
+    }
+  }
+
+  static void handlePayload(String? payload) {
+    if (payload == null) return;
+    try {
+      final data = jsonDecode(payload);
+      if (data is Map)
+        unawaited(DeepLinkService.instance
+            .handleNotificationData(Map<String, dynamic>.from(data)));
+    } on FormatException {/* Old or external local-notification payload. */}
   }
 
   Future<void> showNotification(

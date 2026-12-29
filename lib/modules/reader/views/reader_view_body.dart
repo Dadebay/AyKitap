@@ -70,7 +70,20 @@ extension _ReaderViewBody on _ReaderScreenState {
                         onPointerCancel: (_) => _tapGate.pointerCancel(),
                         child: provider.loadFailed
                             ? EpubErrorView(
-                                bgColor: bgColor, isDarkPage: isDarkPage)
+                                bgColor: bgColor,
+                                isDarkPage: isDarkPage,
+                                onRetry: provider.reopen,
+                                onReportProblem: () =>
+                                    BookOpeningProblemReport.prompt(
+                                      context,
+                                      bookTitle: widget.bookTitle,
+                                      bookId: widget.bookId,
+                                      catalogueBookId: widget.realBookId,
+                                      bookPath: widget.bookPath,
+                                      readerDiagnostics: provider
+                                          .epubController.openingDiagnostics,
+                                      failed: true,
+                                    ))
                             // Held back until `initialize` has read the saved
                             // position, font and appearance off disk — EpubViewer
                             // reads all of those exactly once, so building it any
@@ -134,10 +147,19 @@ extension _ReaderViewBody on _ReaderScreenState {
             _buildChrome(context, provider, bgColor, focusColor, inFocus),
 
             // ── Loading overlay ────────────────────────────────────────
-            if (_showLoadingOverlay)
+            if (_showLoadingOverlay || provider.isLoading)
               BookOpeningOverlay(
+                key: ValueKey(provider.openAttempt),
                 bgColor: bgColor,
                 loaded: !provider.isLoading,
+                onStalled: () => BookOpeningProblemReport.prompt(
+                  context,
+                  bookTitle: widget.bookTitle,
+                  bookId: widget.bookId,
+                  catalogueBookId: widget.realBookId,
+                  bookPath: widget.bookPath,
+                  readerDiagnostics: provider.epubController.openingDiagnostics,
+                ),
                 onDone: () {
                   if (mounted) _setState(() => _showLoadingOverlay = false);
                 },

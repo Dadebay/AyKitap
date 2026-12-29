@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/strings/reader_strings.dart';
 import 'pdf_color_mode_swatch.dart';
 import 'pdf_settings_sheet.dart';

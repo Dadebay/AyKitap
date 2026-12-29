@@ -63,11 +63,15 @@ extension _CbzReaderScreenActions on _CbzReaderScreenState {
 
   // ── Progress persistence ─────────────────────────────────────────────────
   Future<void> _saveProgress() async {
+    // Still opening (or failed to): the saved page may not have been read yet,
+    // and writing now would replace it with page 1.
+    if (_totalPages == 0) return;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('book_${_bookId}_cbz_page', _currentPage);
     await LastReadBookStore.instance.updatePage(
       bookId: _bookId,
       page: _currentPage,
+      pageCount: _totalPages,
     );
     if (_totalPages > 0) {
       final fraction = (_currentPage + 1) / _totalPages;
@@ -86,7 +90,8 @@ extension _CbzReaderScreenActions on _CbzReaderScreenState {
   void _onPageChanged(int page) {
     // Counted as read only after staying on screen — see
     // [ReaderStreakPing.onPage].
-    _streakPing.onPage(page, bookKey: _bookId);
+    _streakPing.onPage(page,
+        bookKey: _bookId, catalogueBookId: widget.realBookId);
     _setState(() => _currentPage = page);
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(seconds: 2), _saveProgress);

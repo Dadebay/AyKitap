@@ -1,18 +1,27 @@
 import 'dart:async';
+
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/reading_event.dart';
 import '../models/streak.dart';
 import '../navigation/root_navigator.dart';
 import '../network/api_exception.dart';
+import '../utils/reading_day.dart';
 import '../widgets/streak_goal_celebration.dart';
 import '../widgets/streak_reward_dialog.dart';
 import 'account_service.dart';
 import 'analytics_service.dart';
+import 'auth_session.dart';
+import 'daily_reading_goal_service.dart';
 import 'home_screen_widget_service.dart';
+import 'reading_event_queue.dart';
 import 'streak_api_service.dart';
 
 part 'streak_service_reporting.dart';
+part 'streak_service_state.dart';
+part 'streak_service_events.dart';
 
 /// Server-backed reading streak (see the backend's `streak-apis.md`
 /// contract — `POST /streaks/report`, `GET /streaks/me`, `GET
@@ -29,11 +38,18 @@ class StreakService extends ChangeNotifier {
   bool _loading = false;
   String? _error;
   bool _loaded = false;
+  Future<void>? _refreshFuture;
+  int _reportRevision = 0;
+  ReadingEventQueue _eventQueue = ReadingEventQueue();
+  Future<void>? _eventSync;
 
   StreakOverview? get overview => _overview;
   bool get isLoading => _loading;
   String? get error => _error;
 
+  /// False until the server has answered once; the counters below are then
+  /// placeholders, not a streak of zero.
+  bool get hasData => _overview != null;
   int get currentStreak => _overview?.currentStreak ?? 0;
   int get bestStreak => _overview?.bestStreak ?? 0;
   int get goalMinMinutes => _overview?.goalMinMinutes ?? 15;
@@ -82,6 +98,9 @@ class StreakService extends ChangeNotifier {
   Future<void>? _restorePendingFuture;
   Future<void> _pendingWrite = Future<void>.value();
   bool _reportInFlight = false;
+  List<StreakDay> _latestReportedDays = const [];
+  int _sessionRevision = 0;
+  int? _legacyOwner;
 
   /// Clears every field back to a fresh instance's defaults. This is the
   /// app's process-lifetime singleton, so tests that exercise it (directly or
@@ -89,10 +108,21 @@ class StreakService extends ChangeNotifier {
   /// there is no other way to get a clean [StreakService] in a test process.
   @visibleForTesting
   void resetForTest() {
+    clearForSignedOutUser();
+    _eventQueue = ReadingEventQueue();
+  }
+
+  void clearForSignedOutUser() {
+    _sessionRevision++;
+    _latestReportedDays = const [];
+    _legacyOwner = null;
     _overview = null;
     _loading = false;
     _error = null;
     _loaded = false;
+    _refreshFuture = null;
+    _reportRevision = 0;
+    _eventSync = null;
     _history.clear();
     _historyPage = 0;
     _historyHasMore = true;
@@ -127,17 +157,16 @@ class StreakService extends ChangeNotifier {
   /// Fetches `GET /streaks/me` once; later calls no-op until [refresh] is
   /// called explicitly. Safe for every screen that needs streak data to
   /// call without worrying about duplicate requests.
-  Future<void> load() async {
+  Future<void> load({bool forceRefresh = false}) async {
     // Before the fetch, and on every launch: whatever was buffered when the
     // app was last closed is reading the reader has already done.
     await _restorePending();
     _watchConnectivity();
-    if (_loaded) return;
-    await refresh();
+    if (!_loaded || forceRefresh) await refresh();
     // Now that a token and a connection have both been proven to work, send
     // anything that was waiting. A zero-second report is the flush: [_report]
     // sends the accumulated total, not its argument.
-    if (_pendingSeconds > 0) unawaited(_report(seconds: 0));
+    unawaited(syncPendingReading());
   }
 
   /// Reads the buffer left by a previous run. Once per process — a second
@@ -148,7 +177,17 @@ class StreakService extends ChangeNotifier {
   }
 
   Future<void> _readPending() async {
+    final session = _sessionRevision;
     final prefs = await SharedPreferences.getInstance();
+    final owner = await AuthSession.getUserId();
+    if (session != _sessionRevision) return;
+    final storedOwner = prefs.getInt('streak_pending_owner');
+    if (storedOwner != null && storedOwner != owner) return;
+    _legacyOwner = owner;
+    if (owner != null && (prefs.getInt(_kPendingSeconds) ?? 0) > 0) {
+      await prefs.setInt('streak_pending_owner', owner);
+    }
+    if (session != _sessionRevision) return;
     _pendingSeconds += prefs.getInt(_kPendingSeconds) ?? 0;
     _pendingPages += prefs.getInt(_kPendingPages) ?? 0;
     _pendingBookId ??= prefs.getInt(_kPendingBookId);
@@ -168,8 +207,7 @@ class StreakService extends ChangeNotifier {
     _connectivitySub =
         Connectivity().onConnectivityChanged.listen((results) async {
       final online = results.any((result) => result != ConnectivityResult.none);
-      if (!online || _pendingSeconds <= 0) return;
-      await _report(seconds: 0);
+      if (online) await syncPendingReading();
     });
   }
 
@@ -177,26 +215,36 @@ class StreakService extends ChangeNotifier {
   Future<void> _savePending() async {
     // SharedPreferences writes are asynchronous. Keep them in order so an
     // older write cannot replace the residual after a successful report.
-    _pendingWrite =
-        _pendingWrite.onError((_, __) {}).then((_) => _writePending());
+    final session = _sessionRevision;
+    _pendingWrite = _pendingWrite.onError((_, __) {}).then((_) async {
+      if (session == _sessionRevision) await _writePending(session);
+    });
     await _pendingWrite;
   }
 
-  Future<void> _writePending() async {
+  Future<void> _writePending(int session) async {
+    final seconds = _pendingSeconds;
+    final pages = _pendingPages;
+    final bookId = _pendingBookId;
+    final owner = _legacyOwner;
     final prefs = await SharedPreferences.getInstance();
-    if (_pendingSeconds <= 0 && _pendingPages <= 0) {
+    if (session != _sessionRevision) return;
+    if (seconds <= 0 && pages <= 0) {
       await prefs.remove(_kPendingSeconds);
       await prefs.remove(_kPendingPages);
       await prefs.remove(_kPendingBookId);
       return;
     }
-    await prefs.setInt(_kPendingSeconds, _pendingSeconds);
-    await prefs.setInt(_kPendingPages, _pendingPages);
-    final bookId = _pendingBookId;
+    if (owner != null) await prefs.setInt('streak_pending_owner', owner);
+    await prefs.setInt(_kPendingSeconds, seconds);
+    await prefs.setInt(_kPendingPages, pages);
     if (bookId != null) await prefs.setInt(_kPendingBookId, bookId);
   }
 
-  Future<void> refresh() async {
+  Future<void> refresh() =>
+      _refreshFuture ??= _refresh().whenComplete(() => _refreshFuture = null);
+
+  Future<void> _refresh() async {
     // No `notifyListeners()` here, before the `await` below — `load()` is
     // called straight from several screens' `initState`, and notifying
     // synchronously at that point (before any widget has actually yielded
@@ -206,31 +254,51 @@ class StreakService extends ChangeNotifier {
     // there's nothing lost by only notifying once this actually resolves.
     _loading = true;
     _error = null;
+    final revision = _reportRevision;
+    final session = _sessionRevision;
     try {
-      _overview = await StreakApiService.getMe();
+      final fetched = await StreakApiService.getMe();
+      if (session != _sessionRevision) return;
+      final latest = _overview;
+      // A GET started before a successful reading report must not erase the
+      // newly confirmed day/streak when its older response arrives later.
+      _overview = revision != _reportRevision &&
+              latest != null &&
+              !fetched.today.date.isAfter(latest.today.date)
+          ? _overviewWithReport(
+              fetched,
+              StreakReportResult(
+                  today: latest.today,
+                  days: _latestReportedDays,
+                  currentStreak: latest.currentStreak,
+                  bestStreak: latest.bestStreak,
+                  rewards: const []))
+          : fetched;
+      _updateHistoryDay(_overview!.today, insert: false);
       _loaded = true;
+      unawaited(_syncGoalFromServer());
       _logRewardRules();
     } on ApiException catch (e) {
       _error = e.message;
     } finally {
       _loading = false;
       notifyListeners();
-      unawaited(HomeScreenWidgetService.syncStreak(
-        streak: currentStreak,
-        bestStreak: bestStreak,
-        todayPages: todayPages,
-        goalMinutes: goalMinMinutes,
-        weekRead: weekRead,
-      ));
+      // A failed fetch (offline) must leave the widget's last good numbers.
+      if (hasData) {
+        unawaited(HomeScreenWidgetService.syncStreak(
+          streak: currentStreak,
+          bestStreak: bestStreak,
+          todayPages: todayPages,
+          goalMinutes: goalMinMinutes,
+          weekRead: weekRead,
+        ));
+      }
     }
   }
 
   /// Resets to page 1 — call when the Streak screen (re)opens.
   Future<void> loadHistory() async {
-    _history.clear();
-    _historyPage = 0;
-    _historyHasMore = true;
-    await _loadHistoryPage();
+    await _loadHistoryPage(reset: true);
   }
 
   /// The "Daha fazla" button's action — appends the next page.
@@ -239,7 +307,73 @@ class StreakService extends ChangeNotifier {
     await _loadHistoryPage();
   }
 
-  /// Active-reading ping — call every 60s while the reader is in the
+  /// Pages the history in until it reaches back to [since] (or runs out), so
+  /// a whole past month can be drawn. Safe to call while another history
+  /// load is in flight: it waits for that one instead of dropping out.
+  Future<void> loadHistoryThrough(DateTime since) async {
+    final limit = DateTime.utc(since.year, since.month, since.day);
+    bool covered() => _history.any(
+        (d) => !DateTime.utc(d.date.year, d.date.month, d.date.day).isAfter(limit));
+    for (var guard = 0; guard < 20; guard++) {
+      while (_historyLoading) {
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      }
+      if (_history.isEmpty) {
+        await _loadHistoryPage(reset: true);
+        if (_history.isEmpty) return;
+        continue;
+      }
+      if (covered() || !_historyHasMore) return;
+      final before = _history.length;
+      await _loadHistoryPage();
+      if (_history.length == before) return;
+    }
+  }
+
+  /// Persist first, then send. Local books deliberately omit a catalogue ID.
+  Future<void> recordReadingEvent(ReadingEvent event) async {
+    final owner = await _eventOwner();
+    await _eventQueue.add(owner, event);
+    unawaited(syncPendingReading());
+  }
+
+  /// Old un-timestamped totals are migrated through the legacy endpoint only.
+  /// New activity never joins that aggregate; retries reuse event IDs.
+  Future<void> syncPendingReading() => _eventSync ??=
+      _syncPendingReading().whenComplete(() => _eventSync = null);
+
+  Future<void> _syncPendingReading() async {
+    try {
+      await _restorePending();
+      if (_pendingSeconds > 0) await _report(seconds: 0);
+      await _syncEvents();
+    } catch (error) {
+      // A malformed response/local storage failure must leave events intact.
+      debugPrint('Reading event sync failed: $error');
+    }
+  }
+
+  Future<void> _syncGoalFromServer() async {
+    final overview = _overview;
+    final today = readingDay();
+    if (overview == null ||
+        overview.today.date.year != today.year ||
+        overview.today.date.month != today.month ||
+        overview.today.date.day != today.day) return;
+    try {
+      final owner = await _eventOwner();
+      final pending = await _eventQueue.pending(owner);
+      if (!identical(overview, _overview)) return;
+      await DailyReadingGoalService.instance.reconcileServer(
+          goalMinutes: overview.goalMinMinutes,
+          seconds: pending.isEmpty ? overview.today.seconds : null);
+    } catch (error) {
+      debugPrint('Reading goal reconciliation deferred: $error');
+    }
+  }
+
+  /// Legacy compatibility only. New readers call recordReadingEvent with
+  /// real interval timestamps. Active-reading ping while the reader is in the
   /// foreground with a book on screen (the contract's mandatory cadence).
   Future<void> recordActiveSeconds(int seconds, {int? bookId}) =>
       _report(seconds: seconds, bookId: bookId);
@@ -248,10 +382,8 @@ class StreakService extends ChangeNotifier {
   /// next tick, or [flushResidual]) goes out next rather than its own
   /// network call — the backend takes `pages` as part of the same `seconds`
   /// report, not a separate endpoint.
-  void recordPageRead({int count = 1}) {
-    if (count <= 0) return;
-    unawaited(_recordPageRead(count));
-  }
+  Future<void> recordPageRead({int count = 1}) =>
+      count <= 0 ? Future.value() : _recordPageRead(count);
 
   Future<void> _recordPageRead(int count) async {
     await _restorePending();
@@ -286,7 +418,7 @@ class StreakService extends ChangeNotifier {
     for (final r in o.rewardRules) {
       final prize = r.rewardType == StreakRewardType.balance
           ? '${r.amount} TMT to balance'
-          : '${r.monthCount} month(s) of subscription';
+          : '${r.durationDays} day(s) of subscription';
       debugPrint('\x1B[32m\x1B[1m🔥   ${r.dayCount} days in a row → $prize'
           '${r.isRepeating ? " (repeats)" : " (once)"}\x1B[0m');
     }

@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/localization/strings/reader_pdf_strings.dart';
-import '../../../core/services/pdf_reflow_service.dart';
 import '../../../core/services/device_tier.dart';
+import '../../../core/services/pdf_reflow_service.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/widgets/app_snackbar.dart';
 import '../provider/reader_provider.dart';

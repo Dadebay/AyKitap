@@ -8,6 +8,7 @@ extension _CbzReaderScreenLifecycle on _CbzReaderScreenState {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
+      case AppLifecycleState.inactive:
         _streakPing.flushResidual();
         // Same reason as the EPUB reader's own flush — see
         // ReaderProviderLifecycle._flushPendingProgressSave. _onPageChanged's
@@ -17,8 +18,6 @@ extension _CbzReaderScreenLifecycle on _CbzReaderScreenState {
         unawaited(_saveProgress());
       case AppLifecycleState.resumed:
         _streakPing.start();
-      case AppLifecycleState.inactive:
-        break;
     }
   }
 
@@ -62,6 +61,12 @@ extension _CbzReaderScreenLifecycle on _CbzReaderScreenState {
     if (_totalPages == 0) return;
     _initialPage = _initialPage.clamp(0, _totalPages - 1);
     _currentPage = _initialPage;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isLoading && _error == null) {
+        _streakPing.onPage(_currentPage,
+            bookKey: _bookId, catalogueBookId: widget.realBookId);
+      }
+    });
     if (_initialPage == 0) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;

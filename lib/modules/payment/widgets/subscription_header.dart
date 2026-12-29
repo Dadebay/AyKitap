@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/localization/app_date_format.dart';
 import '../../../core/localization/strings/payment_strings.dart';
 import '../../../core/theme/app_gradients.dart';
 import '../../../core/theme/theme_controller.dart';
+import '../../../core/widgets/app_logo.dart';
 
 /// Premium hero for the subscription screen. Active entitlement information
 /// shares the Premium hierarchy instead of looking like a detached warning row.
@@ -90,12 +91,9 @@ class SubscriptionHeader extends StatelessWidget {
                             ),
                           ],
                         ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.asset(
-                            'assets/images/logo.webp',
-                            fit: BoxFit.cover,
-                          ),
+                        child: LayoutBuilder(
+                          builder: (_, box) => AppLogo(
+                              size: box.biggest.shortestSide, radius: 12),
                         ),
                       ),
                       const SizedBox(width: 15),

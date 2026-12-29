@@ -55,12 +55,14 @@ class StreakMonthSummary {
   final int pages;
   final int minutes;
   final int daysMet;
+  final int? seconds;
 
   const StreakMonthSummary(
       {required this.month,
       required this.pages,
       required this.minutes,
-      required this.daysMet});
+      required this.daysMet,
+      this.seconds});
 
   factory StreakMonthSummary.fromJson(Map<String, dynamic> json) =>
       StreakMonthSummary(
@@ -68,6 +70,7 @@ class StreakMonthSummary {
         pages: json['pages'] as int? ?? 0,
         minutes: json['minutes'] as int? ?? 0,
         daysMet: json['days_met'] as int? ?? 0,
+        seconds: json['seconds'] as int?,
       );
 }
 
@@ -84,6 +87,7 @@ class StreakRewardRule {
   final StreakRewardType rewardType;
   final int? amount;
   final int? monthCount;
+  final int? subscriptionDays;
   final bool isRepeating;
 
   const StreakRewardRule(
@@ -91,7 +95,10 @@ class StreakRewardRule {
       required this.rewardType,
       this.amount,
       this.monthCount,
+      this.subscriptionDays,
       required this.isRepeating});
+
+  int get durationDays => subscriptionDays ?? (monthCount ?? 1) * 30;
 
   factory StreakRewardRule.fromJson(Map<String, dynamic> json) =>
       StreakRewardRule(
@@ -99,6 +106,7 @@ class StreakRewardRule {
         rewardType: _rewardTypeFromJson(json['reward_type']),
         amount: json['amount'] as int?,
         monthCount: json['month_count'] as int?,
+        subscriptionDays: json['subscription_days'] as int?,
         isRepeating: json['is_repeating'] as bool? ?? false,
       );
 }
@@ -110,18 +118,23 @@ class StreakReward {
   final StreakRewardType rewardType;
   final int? amount;
   final int? monthCount;
+  final int? subscriptionDays;
   final int streakDay;
 
   const StreakReward(
       {required this.rewardType,
       this.amount,
       this.monthCount,
+      this.subscriptionDays,
       required this.streakDay});
+
+  int get durationDays => subscriptionDays ?? (monthCount ?? 1) * 30;
 
   factory StreakReward.fromJson(Map<String, dynamic> json) => StreakReward(
         rewardType: _rewardTypeFromJson(json['reward_type']),
         amount: json['amount'] as int?,
         monthCount: json['month_count'] as int?,
+        subscriptionDays: json['subscription_days'] as int?,
         streakDay: json['streak_day'] as int? ?? 0,
       );
 }
@@ -131,6 +144,7 @@ class StreakOverview {
   final int currentStreak;
   final int bestStreak;
   final int goalMinMinutes;
+  final int backfillDays;
   final StreakDay today;
   final List<StreakWeekDay> week;
   final StreakMonthSummary thisMonth;
@@ -141,6 +155,7 @@ class StreakOverview {
     required this.currentStreak,
     required this.bestStreak,
     required this.goalMinMinutes,
+    this.backfillDays = 7,
     required this.today,
     required this.week,
     required this.thisMonth,
@@ -154,6 +169,7 @@ class StreakOverview {
       currentStreak: json['current_streak'] as int? ?? 0,
       bestStreak: json['best_streak'] as int? ?? 0,
       goalMinMinutes: json['goal_min_minutes'] as int? ?? 15,
+      backfillDays: json['backfill_days'] as int? ?? 7,
       today: StreakDay.fromJson(json['today'] as Map<String, dynamic>),
       week: (json['week'] as List? ?? const [])
           .map((e) => StreakWeekDay.fromJson(e as Map<String, dynamic>))
@@ -181,16 +197,24 @@ class StreakReportResult {
   final int currentStreak;
   final int bestStreak;
   final List<StreakReward> rewards;
+  final List<StreakDay> days;
+  final int backfillDays;
 
   const StreakReportResult(
       {required this.today,
       required this.currentStreak,
       required this.bestStreak,
-      required this.rewards});
+      required this.rewards,
+      this.days = const [],
+      this.backfillDays = 7});
 
   factory StreakReportResult.fromJson(Map<String, dynamic> json) =>
       StreakReportResult(
         today: StreakDay.fromJson(json['today'] as Map<String, dynamic>),
+        days: (json['days'] as List? ?? const [])
+            .map((e) => StreakDay.fromJson(Map<String, dynamic>.from(e as Map)))
+            .toList(),
+        backfillDays: json['backfill_days'] as int? ?? 7,
         currentStreak: json['current_streak'] as int? ?? 0,
         bestStreak: json['best_streak'] as int? ?? 0,
         rewards: (json['rewards'] as List? ?? const [])

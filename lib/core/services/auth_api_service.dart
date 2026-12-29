@@ -155,7 +155,7 @@ class AuthApiService {
   /// backend so it knows where to deliver push notifications for the
   /// signed-in user. Called by [FirebaseMessagingService] whenever a token
   /// becomes available while logged in.
-  static Future<void> updateFcmToken({required String fcmToken}) async {
+  static Future<void> updateFcmToken({required String? fcmToken}) async {
     try {
       await DioClient.instance
           .patch(AuthEndpoints.fcmToken, data: {'fcm_token': fcmToken});

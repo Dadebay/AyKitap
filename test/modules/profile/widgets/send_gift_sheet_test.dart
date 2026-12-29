@@ -54,6 +54,10 @@ class _GiftAdapter implements HttpClientAdapter {
 }
 
 Future<void> _pumpSheet(WidgetTester tester) async {
+  // Phone-sized: on the default 800x600 the Send button is off screen.
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
   await tester.pumpWidget(
     ChangeNotifierProvider<AccountService>.value(
       value: AccountService.instance,
@@ -76,11 +80,17 @@ Future<void> _fillIn(WidgetTester tester, {required String amount}) async {
   await tester.enterText(find.byType(TextField).first, amount);
   await tester.pump();
   await tester.enterText(find.byType(TextField).last, '12345678');
-  // Past the 500ms debounce, then two frames for the lookup's response to
-  // land and the Send button to rebuild as enabled.
+  // Past the 500ms debounce, then the lookup's response lands and the Send
+  // button rebuilds as enabled.
   await tester.pump(const Duration(milliseconds: 600));
-  await tester.pump();
-  await tester.pump();
+  await _drain(tester);
+}
+
+/// Lets a fake backend response travel through Dio's async layers.
+Future<void> _drain(WidgetTester tester) async {
+  for (var i = 0; i < 12; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+  }
 }
 
 void main() {
@@ -94,14 +104,15 @@ void main() {
     await AppLocale.instance.setLanguage(AppLanguageCode.tk);
   });
 
-  Future<void> useBalance(int balance) async {
+  Future<void> useBalance(WidgetTester tester, int balance) async {
     adapter = _GiftAdapter(balance: balance);
     DioClient.instance.httpClientAdapter = adapter;
-    await AccountService.instance.refresh();
+    // Real async: under the test clock the Dio response never arrives.
+    await tester.runAsync(AccountService.instance.refresh);
   }
 
   testWidgets('sending more than the balance is refused inside the sheet', (tester) async {
-    await useBalance(10);
+    await useBalance(tester, 10);
     await _pumpSheet(tester);
     await _fillIn(tester, amount: '101');
 
@@ -114,7 +125,7 @@ void main() {
   });
 
   testWidgets('the refusal clears as soon as the amount is edited', (tester) async {
-    await useBalance(10);
+    await useBalance(tester, 10);
     await _pumpSheet(tester);
     await _fillIn(tester, amount: '101');
     await tester.tap(find.text(GiftStrings.sendWithAmount(101)));
@@ -128,13 +139,12 @@ void main() {
   });
 
   testWidgets('an amount the balance covers is sent', (tester) async {
-    await useBalance(500);
+    await useBalance(tester, 500);
     await _pumpSheet(tester);
     await _fillIn(tester, amount: '101');
 
     await tester.tap(find.text(GiftStrings.sendWithAmount(101)));
-    await tester.pump();
-    await tester.pump();
+    await _drain(tester);
 
     expect(adapter.sentGift, isTrue);
     expect(find.text(GiftStrings.insufficientBalance(500)), findsNothing);

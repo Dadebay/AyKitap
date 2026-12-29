@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aykitap/core/localization/localization_delegates.dart';
 import 'package:aykitap/core/models/library_book.dart';
 import 'package:aykitap/core/services/book_access_service.dart';
 import 'package:aykitap/core/services/subscription_service.dart';
@@ -22,6 +23,7 @@ void main() {
           ChangeNotifierProvider<SubscriptionService>.value(value: SubscriptionService.instance),
         ],
         child: MaterialApp(
+          localizationsDelegates: kAppLocalizationsDelegates,
           home: Scaffold(
             body: ApiBooksTab(
               fetcher: () => backendResult.future,

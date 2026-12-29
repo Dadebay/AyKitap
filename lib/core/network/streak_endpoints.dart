@@ -13,6 +13,8 @@ class StreakEndpoints {
   /// as the connection returns rather than held any longer.
   static const String streakReport = '/streaks/report';
 
+  static const String streakBatch = '/streaks/reports/batch';
+
   /// GET — everything the Streak screen needs in one call: today/week/month
   /// totals, streak counts, and the reward rules (so their text isn't
   /// hard-coded on-device).

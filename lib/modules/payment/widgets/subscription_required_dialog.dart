@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/strings/book_detail_strings.dart';
 import '../../../core/localization/strings/payment_strings.dart';
 import '../../../core/services/purchase_mode_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_logo.dart';
 
 /// What the user picked on [SubscriptionRequiredDialog].
 enum SubscriptionPromptChoice { subscribe, buy }
@@ -47,10 +48,7 @@ class SubscriptionRequiredDialog extends StatelessWidget {
                 color: AppColors.primary.withValues(alpha: 0.15),
                 shape: BoxShape.circle),
             child: Center(
-              child: ClipOval(
-                child: Image.asset('assets/images/logo.webp',
-                    width: 46, height: 46, fit: BoxFit.cover),
-              ),
+              child: AppLogo(size: 46, radius: 23),
             ),
           ),
           const SizedBox(height: 16),

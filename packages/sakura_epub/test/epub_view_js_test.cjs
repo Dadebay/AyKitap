@@ -64,4 +64,85 @@ assert.equal(commits, 0, 'a second turn must not commit during animation');
 assert.equal(scheduled.length, timerCount, 'a second turn must not add animations');
 assert.equal(turnContext._lastNavDirection, 1);
 
-console.log('EPUB selection polling and rapid-turn checks passed');
+// Some WebViews have already dispatched platform-ready before this script
+// runs. Exercise both orders using the production bootstrap, not a copy.
+const readyCode = source.slice(
+  source.includes('// Reader bootstrap')
+    ? source.indexOf('// Reader bootstrap')
+    : source.indexOf('window.addEventListener("flutterInAppWebViewPlatformReady"'),
+  source.indexOf('// Global touch event handlers'));
+assert.ok(readyCode.length > 0, 'reader bootstrap must be present');
+function readyContext(alreadyReady) {
+  const listeners = new Map();
+  let calls = 0;
+  const context = {
+    console,
+    window: {
+      flutter_inappwebview: {
+        _platformReady: alreadyReady,
+        callHandler(name) {
+          assert.equal(name, 'readyToLoad');
+          calls++;
+          return Promise.resolve();
+        },
+      },
+      addEventListener(name, callback) { listeners.set(name, callback); },
+    },
+  };
+  vm.createContext(context);
+  vm.runInContext(readyCode, context);
+  return { context, listeners, calls: () => calls };
+}
+const earlyReady = readyContext(true);
+assert.equal(earlyReady.calls(), 1, 'already-ready bridge must start the reader');
+earlyReady.listeners.get('flutterInAppWebViewPlatformReady')();
+assert.equal(earlyReady.calls(), 1, 'late duplicate event must not reload the book');
+const lateReady = readyContext(false);
+assert.equal(lateReady.calls(), 0, 'wait for the bridge when it is not ready');
+lateReady.listeners.get('flutterInAppWebViewPlatformReady')();
+assert.equal(lateReady.calls(), 1);
+lateReady.listeners.get('flutterInAppWebViewPlatformReady')();
+assert.equal(lateReady.calls(), 1);
+
+console.log('EPUB selection, navigation and bootstrap checks passed');
+
+// Book bytes arrive in chunks, and a lost chunk must not open a broken book.
+const dataCode = source.slice(
+  source.indexOf('var _incomingBook'), source.indexOf('function loadBook('));
+let displayErrors = 0;
+let unreadable = new Set();
+const shown = [];
+const dataContext = {
+  Uint8Array, Error, Promise,
+  console: { error() {} },
+  atob: (text) => Buffer.from(text, 'base64').toString('latin1'),
+  window: { flutter_inappwebview: { callHandler() { displayErrors++; } } },
+  book: { spine: { get: (i) => (i < 3 ? { href: `s${i}` } : undefined) } },
+  rendition: {
+    display(target) {
+      if (unreadable.has(target)) return Promise.reject(new Error('bad'));
+      shown.push(target);
+      return Promise.resolve();
+    },
+  },
+};
+vm.createContext(dataContext);
+vm.runInContext(dataCode, dataContext);
+const bytes = Buffer.from([0, 255, 7, 128, 9]);
+dataContext.beginBookData(5);
+dataContext.appendBookData(bytes.subarray(0, 3).toString('base64'));
+assert.throws(() => dataContext.takeBookData(), /Incomplete/);
+dataContext.beginBookData(5);
+dataContext.appendBookData(bytes.subarray(0, 3).toString('base64'));
+dataContext.appendBookData(bytes.subarray(3).toString('base64'));
+assert.deepEqual(Buffer.from(dataContext.takeBookData()), bytes);
+
+(async () => {
+  unreadable = new Set(['stale-cfi', 's0']);
+  await dataContext.displayWithFallback('stale-cfi');
+  assert.deepEqual(shown, ['s1'], 'opens the first readable section');
+  assert.equal(displayErrors, 0);
+  unreadable = new Set(['stale-cfi', 's0', 's1', 's2']);
+  await dataContext.displayWithFallback('stale-cfi');
+  assert.equal(displayErrors, 1, 'an unreadable book reports the error');
+})().catch((error) => { console.error(error); process.exit(1); });

@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/services/device_tier.dart';
@@ -194,7 +194,7 @@ class _CatalogDetailHeaderArtState extends State<CatalogDetailHeaderArt> {
                   ),
                   child: url != null && url.isNotEmpty
                       ? NetworkCoverImage(
-                          url: url, placeholder: (_) => _coverPlaceholder())
+                          url: url, shimmer: true, placeholder: (_) => _coverPlaceholder())
                       : _coverPlaceholder()),
             ),
           ),

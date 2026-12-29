@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../../core/localization/strings/home_strings.dart';
 import '../../../core/models/collection.dart';
 import '../../../core/models/library_book.dart';
@@ -230,7 +230,7 @@ class _RankedBookTile extends StatelessWidget {
               child: image != null && image.isNotEmpty
                   ? NetworkCoverImage(
                       url: ApiConfig.resolveImageUrl(image),
-                      placeholder: (_) => const SizedBox.shrink())
+                      shimmer: true, placeholder: (_) => const SizedBox.shrink())
                   : const SizedBox.shrink(),
             ),
           ),

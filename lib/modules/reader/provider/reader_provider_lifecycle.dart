@@ -8,8 +8,10 @@ extension ReaderProviderLifecycle on ReaderProvider {
   /// See [ReaderProvider._initialized] — the viewer waits on this.
   bool get isInitialized => _initialized;
   bool get isLoading => _isLoading;
-  bool get isProgressSaving => _isProgressSaving;
   bool get loadFailed => _loadFailed;
+
+  /// Keys the viewer and opening overlay: a new attempt needs a new WebView.
+  int get openAttempt => _openAttempt;
 
   // ─────────────────────────────────────────────────────────────────────────
   // Init
@@ -20,12 +22,15 @@ extension ReaderProviderLifecycle on ReaderProvider {
     String bookTitle = '',
     int? catalogueBookId,
   }) async {
+    final attempt = ++_openAttempt;
     _bookId = bookId;
+    _streakPing.clearPage();
     _catalogueBookId = catalogueBookId;
     _bookTitle = bookTitle;
     _isLoading = true;
     _loadFailed = false;
     _initialized = false;
+    _progressMeasured = false;
     // A new book gets a new rendition, so its setup has to run again.
     _renditionConfigured = false;
     _notify();
@@ -36,10 +41,16 @@ extension ReaderProviderLifecycle on ReaderProvider {
     await BookmarksStore.instance.load();
 
     final prefs = await SharedPreferences.getInstance();
+    if (_disposed || attempt != _openAttempt) return;
     _progress = prefs.getDouble('book_${bookId}_progress') ?? 0.0;
     _currentPage = prefs.getInt('book_${bookId}_page') ?? 0;
     _savedCfi = prefs.getString('book_${bookId}_cfi') ?? '';
-    _savedLocationsJson = prefs.getString('book_${bookId}_locations');
+    // Earlier caches were generated from XML nodes while the WebView renders
+    // HTML nodes. Their CFIs can point outside the rendered tree, so rebuild
+    // each book once with the matching location format.
+    _savedLocationsJson = prefs.getInt('book_${bookId}_locations_version') == 2
+        ? prefs.getString('book_${bookId}_locations')
+        : null;
     // Guard the saved position until the book has actually opened at it —
     // see [_restoringPosition] and [_verifyRestoredPosition].
     _restoreTargetProgress = _progress;
@@ -86,6 +97,7 @@ extension ReaderProviderLifecycle on ReaderProvider {
     // [_loadReaderFontBase64]. This is what keeps a reopened book on the
     // exact screen it was left on.
     await _loadReaderFontBase64();
+    if (_disposed || attempt != _openAttempt) return;
 
     // Everything the viewer reads once at load time is now in place, so it
     // is safe to build — see [ReaderProvider._initialized].
@@ -117,12 +129,11 @@ extension ReaderProviderLifecycle on ReaderProvider {
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:
+      case AppLifecycleState.inactive:
         _flushStreakResidual();
         _flushPendingProgressSave();
       case AppLifecycleState.resumed:
         _startStreakPing();
-      case AppLifecycleState.inactive:
-        break;
     }
   }
 
@@ -166,6 +177,39 @@ extension ReaderProviderLifecycle on ReaderProvider {
     });
   }
 
+  /// Opening is slow but moving — restart the clock.
+  void onOpeningProgress() {
+    if (_isLoading && !_loadFailed && !_disposed) _startLoadTimeout();
+  }
+
+  /// Opens the same book again in a fresh WebView, at the last known page.
+  Future<void> reopen() async {
+    final bookId = _bookId;
+    if (bookId == null || _disposed) return;
+    _saveTimer?.cancel();
+    if (!_restoringPosition) await _saveProgress();
+    if (_disposed) return;
+    await initialize(
+      bookId: bookId,
+      bookTitle: _bookTitle,
+      catalogueBookId: _catalogueBookId,
+    );
+  }
+
+  /// Android kills WebView renderers to reclaim memory, and iOS does the same
+  /// to web content processes. Mid-book that says nothing about the file, so
+  /// reopen it where the reader was; repeated crashes fall through to the
+  /// error screen.
+  void onEpubCrashed() {
+    if (_isLoading || _crashRecoveries >= ReaderProvider._maxCrashRecoveries) {
+      onEpubLoadFailed();
+      return;
+    }
+    _crashRecoveries++;
+    log('♻️ WebView renderer lost — reopening the book');
+    unawaited(reopen());
+  }
+
   /// Fires on epub.js's `displayError` (book.open() rejected, or a page
   /// failed to render), or on [_startLoadTimeout] giving up. Whichever came
   /// first wins — both funnel here idempotently.
@@ -174,6 +218,7 @@ extension ReaderProviderLifecycle on ReaderProvider {
     _loadTimeoutTimer?.cancel();
     _loadFailed = true;
     _isLoading = false;
+    _streakPing.clearPage();
     // Nothing ever opened, so there's no restore left to guard — and leaving
     // it armed would block this session's saves for good.
     _restoringPosition = false;

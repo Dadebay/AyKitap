@@ -13,6 +13,10 @@ class ApiConfig {
   static const String fallbackBaseUrl =
       String.fromEnvironment('API_FALLBACK_BASE_URL');
 
+  /// Relays `/v1/` to RevenueCat where it is DNS-blocked — nginx config in the
+  /// backend repo, `deploy/nginx-revenuecat-proxy.conf`.
+  static const String revenueCatProxyUrl = 'https://aykitap.com.tm/';
+
   static bool get hasFallbackBaseUrl => fallbackBaseUrl.isNotEmpty;
 
   /// Uploaded files (`/public/...` paths from `/users/me`'s `image`,

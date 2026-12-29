@@ -1,11 +1,11 @@
 import 'dart:io';
+
 import 'package:archive/archive.dart';
-import 'package:flutter_test/flutter_test.dart';
 import 'package:aykitap/modules/reader/utils/cbz_extraction.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('extracts naturally ordered pages from a file stream and reuses cache',
-      () async {
+  test('extracts naturally ordered pages from a file stream and reuses cache', () async {
     final dir = await Directory.systemTemp.createTemp('aykitap-cbz-test-');
     try {
       final archive = Archive()

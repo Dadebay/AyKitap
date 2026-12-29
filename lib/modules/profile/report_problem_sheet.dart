@@ -1,9 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../core/localization/strings/profile_feedback_strings.dart';
 import '../../core/network/api_exception.dart';
-import '../../core/services/feedback_api_service.dart';
+import '../../core/services/support_api_service.dart';
+import '../../core/navigation/app_navigator.dart';
+import '../support/support_conversation_screen.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_snackbar.dart';
 
@@ -14,26 +16,32 @@ class ReportProblemSheet extends StatefulWidget {
   @override
   State<ReportProblemSheet> createState() => _ReportProblemSheetState();
 
-  static void show(BuildContext context) {
-    showModalBottomSheet(
+  static Future<void> show(BuildContext context) async {
+    final id = await showModalBottomSheet<int>(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       constraints: const BoxConstraints(maxWidth: 720),
       builder: (_) => const ReportProblemSheet(),
     );
+    if (id != null && context.mounted) {
+      await context.push(SupportConversationScreen(problemId: id));
+    }
   }
 }
 
 class _ReportProblemSheetState extends State<ReportProblemSheet> {
-  static const _minLength = 10;
-  static const _maxLength = 500;
+  static const _minLength = 1;
+  static const _maxLength = 5000;
 
   final _controller = TextEditingController();
   final _focusNode = FocusNode();
   bool _sending = false;
 
-  bool get _isValid => _controller.text.trim().length >= _minLength;
+  bool get _isValid {
+    final length = _controller.text.trim().length;
+    return length >= _minLength && length <= _maxLength;
+  }
 
   @override
   void dispose() {
@@ -47,10 +55,9 @@ class _ReportProblemSheetState extends State<ReportProblemSheet> {
     FocusScope.of(context).unfocus();
     setState(() => _sending = true);
     try {
-      await FeedbackApiService.reportProblem(problem: _controller.text.trim());
+      final id = await SupportApiService.create(_controller.text);
       if (!mounted) return;
-      Navigator.pop(context);
-      context.showAppSnackBar(ProfileFeedbackStrings.reportProblemSentSuccess);
+      Navigator.pop(context, id);
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _sending = false);

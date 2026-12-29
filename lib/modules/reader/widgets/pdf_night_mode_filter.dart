@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Colour-inverts its child when [enabled] — the PDF reader's night mode.
 ///

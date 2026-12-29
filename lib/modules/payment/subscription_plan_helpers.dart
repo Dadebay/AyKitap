@@ -20,7 +20,8 @@ int bestSubscriptionPlanIndex(List<Tariff> tariffs) {
 /// named from its length in days instead — otherwise the 7-day plan read as
 /// "null aýlyk".
 String subscriptionPlanLabel(Tariff tariff) {
-  final months = tariff.monthCount;
+  final days = tariff.lengthInDays;
+  final months = days % 30 == 0 ? days ~/ 30 : null;
   if (months == null) {
     return tariff.dayCount == 7
         ? PaymentStrings.planWeekly

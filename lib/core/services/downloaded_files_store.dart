@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'cbz_page_cache.dart';
 import 'pdf_reflow_service.dart';
@@ -126,12 +127,23 @@ class DownloadedFilesStore extends ChangeNotifier {
   Future<void> removeBook(int bookId) async {
     await load();
     final doomed = forBook(bookId);
+    // Include old/replaced formats and partial downloads even when their
+    // preference entry is missing or points at a previous iOS container.
+    final support = await getApplicationSupportDirectory();
+    final bookDir = Directory('${support.path}/books/$bookId');
+    final paths = doomed.map((entry) => entry.path).toSet();
+    if (await bookDir.exists()) {
+      await for (final item
+          in bookDir.list(recursive: true, followLinks: false)) {
+        if (item is File) paths.add(item.path);
+      }
+    }
     _entries = _entries.where((e) => e.bookId != bookId).toList();
     await _persist();
     notifyListeners();
-    for (final entry in doomed) {
+    for (final path in paths) {
       try {
-        final file = File(entry.path);
+        final file = File(path);
         if (await file.exists()) await file.delete();
       } catch (_) {
         // A file we can't delete is still gone from the library; leaking
@@ -143,20 +155,18 @@ class DownloadedFilesStore extends ChangeNotifier {
       // file left all of that behind, so the app's "Data" in Android's
       // storage settings barely moved after a delete. Both caches are keyed
       // by the file's path, so the path is all that is needed to find them.
-      switch (entry.format.toLowerCase()) {
-        case 'cbz':
-          await deleteCbzPageCache(entry.path);
-        case 'pdf':
-          await PdfReflowService.instance.deleteCacheFor(entry.path);
-      }
+      await deleteCbzPageCache(path);
+      await PdfReflowService.instance.deleteCacheFor(path);
     }
     // The book's own folder (`books/<id>/`) is left holding nothing but an
     // empty directory, or a half-finished `.tmp` from an interrupted
     // download. Remove it, but only when it really is this book's folder.
-    for (final dir in doomed
-        .map((e) => File(e.path).parent)
-        .where((d) => d.path.split(Platform.pathSeparator).last == '$bookId')
-        .toSet()) {
+    for (final dir in {
+      bookDir,
+      ...doomed
+          .map((e) => File(e.path).parent)
+          .where((d) => d.path.split(Platform.pathSeparator).last == '$bookId')
+    }) {
       try {
         if (await dir.exists()) await dir.delete(recursive: true);
       } catch (_) {}

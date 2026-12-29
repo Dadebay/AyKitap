@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/models/library_book.dart';
 import '../../../core/navigation/app_navigator.dart';
@@ -73,7 +73,7 @@ class CatalogBookCard extends StatelessWidget {
               child: image != null && image.isNotEmpty
                   ? NetworkCoverImage(
                       url: ApiConfig.resolveImageUrl(image),
-                      placeholder: (_) => _placeholder())
+                      shimmer: true, placeholder: (_) => _placeholder())
                   : _placeholder(),
             ),
             const SizedBox(height: 6),

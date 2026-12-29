@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/localization/strings/reader_continue_strings.dart';
 import '../../../core/network/api_config.dart';
@@ -58,7 +58,7 @@ class ContinueReadingCard extends StatelessWidget {
                           ? _coverPlaceholder()
                           : NetworkCoverImage(
                               url: ApiConfig.resolveImageUrl(book.image!),
-                              placeholder: (_) => _coverPlaceholder(),
+                              shimmer: true, placeholder: (_) => _coverPlaceholder(),
                             ),
                     ),
                   ),

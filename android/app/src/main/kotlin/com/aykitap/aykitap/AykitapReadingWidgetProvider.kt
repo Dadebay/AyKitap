@@ -14,6 +14,7 @@ import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.net.Uri
+import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -30,6 +31,14 @@ class AykitapReadingWidgetProvider : HomeWidgetProvider() {
      *  expressed against the box's 78dp width so it scales with the bitmap. */
     const val COVER_RADIUS_RATIO = 14f / 78f
   }
+
+  /** Text is drawn to bitmaps sized for the widget, so a resize needs a redraw. */
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: Bundle,
+  ) = onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
 
   override fun onUpdate(
     context: Context,
@@ -153,7 +162,7 @@ class AykitapReadingWidgetProvider : HomeWidgetProvider() {
   }
 
   private fun pendingIntent(context: Context, id: Int, uri: Uri): PendingIntent {
-    val intent = Intent(Intent.ACTION_VIEW, uri, context, MainActivity::class.java)
+    val intent = Intent(Intent.ACTION_VIEW, uri, context, AppActivity::class.java)
     return PendingIntent.getActivity(
       context,
       id,

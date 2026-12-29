@@ -92,6 +92,16 @@ class StreakStrings {
 
   static String get thisWeek =>
       t(tk: 'Bu hepde', ru: 'На этой неделе', tr: 'Bu hafta', en: 'This week');
+  static String get showMonthly => t(
+      tk: 'Aýlyk görkez',
+      ru: 'Показать месяц',
+      tr: 'Aylık göster',
+      en: 'Show month');
+  static String get showWeekly => t(
+      tk: 'Hepdelik görkez',
+      ru: 'Показать неделю',
+      tr: 'Haftalık göster',
+      en: 'Show week');
 
   static String get goalCompletedTitle => t(
         tk: 'Şu günki maksat tamamlandy!',
@@ -135,12 +145,12 @@ class StreakStrings {
           en: 'Read ${rule.dayCount} days in a row and $amount TMT is added to your balance.',
         );
       case StreakRewardType.subscription:
-        final months = rule.monthCount ?? 1;
+        final days = rule.durationDays;
         return t(
-          tk: '${rule.dayCount} gün yzly-yzyna okasaňyz, $months aýlyk mugt abuna gazanýarsyňyz.',
-          ru: 'Если вы читаете ${rule.dayCount} дней подряд, вы получаете $months мес. бесплатной подписки.',
-          tr: '${rule.dayCount} gün üst üste okursanız, $months aylık ücretsiz abonelik kazanırsınız.',
-          en: 'Read ${rule.dayCount} days in a row and earn $months months of free subscription.',
+          tk: '${rule.dayCount} gün yzly-yzyna okasaňyz, $days günlük mugt abuna gazanýarsyňyz.',
+          ru: 'Если вы читаете ${rule.dayCount} дней подряд, вы получаете $days дней бесплатной подписки.',
+          tr: '${rule.dayCount} gün üst üste okursanız, $days günlük ücretsiz abonelik kazanırsınız.',
+          en: 'Read ${rule.dayCount} days in a row and earn $days days of free subscription.',
         );
     }
   }
@@ -155,11 +165,13 @@ class StreakStrings {
         tr: '$streakDay gün üst üste okuyarak bakiyenize $amount TMT kazandınız!',
         en: 'You read $streakDay days in a row and earned $amount TMT to your balance!',
       );
-  static String rewardSubscriptionMessage(int months, int streakDay) => t(
-        tk: '$streakDay gün yzly-yzyna okap, $months aýlyk mugt abuna gazandyňyz!',
-        ru: 'Вы читали $streakDay дней подряд и получили $months мес. бесплатной подписки!',
-        tr: '$streakDay gün üst üste okuyarak $months aylık ücretsiz abonelik kazandınız!',
-        en: 'You read $streakDay days in a row and earned $months months of free subscription!',
+  static String rewardSubscriptionMessage(int months, int streakDay) =>
+      rewardSubscriptionDaysMessage(months * 30, streakDay);
+  static String rewardSubscriptionDaysMessage(int days, int streakDay) => t(
+        tk: '$streakDay gün yzly-yzyna okap, $days günlük mugt abuna gazandyňyz!',
+        ru: 'Вы читали $streakDay дней подряд и получили $days дней бесплатной подписки!',
+        tr: '$streakDay gün üst üste okuyarak $days günlük ücretsiz abonelik kazandınız!',
+        en: 'You read $streakDay days in a row and earned $days days of free subscription!',
       );
   static String get rewardCta =>
       t(tk: 'Ajaýyp!', ru: 'Отлично!', tr: 'Harika!', en: 'Awesome!');

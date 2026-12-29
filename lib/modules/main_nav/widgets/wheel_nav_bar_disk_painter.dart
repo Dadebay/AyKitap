@@ -1,5 +1,5 @@
 import 'dart:ui' as ui;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Draws the dome-shaped disk with a top rim highlight. Fully self-contained
 /// — no shared state with [WheelNavBar], so it needs nothing from the part

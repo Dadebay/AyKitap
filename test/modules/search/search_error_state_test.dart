@@ -23,7 +23,7 @@ void main() {
     );
     expect(
       (image.image as AssetImage).assetName,
-      'assets/images/no_connection_dark_transparent.png',
+      'assets/images/no_connection_dark_transparent.webp',
     );
     expect(find.text('Could not connect to the internet.'), findsOneWidget);
 

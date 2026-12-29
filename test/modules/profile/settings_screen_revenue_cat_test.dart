@@ -39,7 +39,6 @@ EntitlementInfo _entitlement() => const EntitlementInfo(
 /// Only the surface [SettingsScreen]'s store-subscription tile exercises.
 class _FakeClient implements RevenueCatClient {
   CustomerInfo info = _customerInfo();
-  PaywallResult paywallResult = PaywallResult.notPresented;
   int presentCustomerCenterCount = 0;
 
   @override
@@ -67,10 +66,10 @@ class _FakeClient implements RevenueCatClient {
   Future<CustomerInfo> restorePurchases() async => info;
 
   @override
-  Future<PaywallResult> presentPaywall({Offering? offering}) async => paywallResult;
+  Future<PaywallResult> presentPaywall({Offering? offering}) async => PaywallResult.notPresented;
 
   @override
-  Future<PaywallResult> presentPaywallIfNeeded(String entitlementId, {Offering? offering}) async => paywallResult;
+  Future<PaywallResult> presentPaywallIfNeeded(String entitlementId, {Offering? offering}) async => PaywallResult.notPresented;
 
   @override
   Future<void> presentCustomerCenter() async {
@@ -89,66 +88,6 @@ Widget _app(RevenueCatService revenueCat) => MultiProvider(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-
-  testWidgets('a purchased result shows the unlock dialog once', (tester) async {
-    final client = _FakeClient()..paywallResult = PaywallResult.purchased;
-    final service = RevenueCatService.forTest(client);
-    await service.init();
-
-    await tester.pumpWidget(_app(service));
-    await tester.pumpAndSettle();
-
-    // The entitlement comes back active by the time the post-purchase
-    // refresh inside presentPaywallIfNeeded reads it.
-    client.info = _customerInfo(active: {RevenueCatService.entitlementId: _entitlement()});
-    await tester.tap(find.text(SettingsStrings.storeSubscription));
-    await tester.pumpAndSettle();
-
-    expect(find.text(PaymentStrings.subscriptionSuccessTitle), findsOneWidget);
-    expect(find.text(PaymentStrings.subscriptionRestoredTitle), findsNothing);
-
-    // Exactly once — dismissing it must not bring it back.
-    await tester.tap(find.text(PaymentStrings.subscriptionSuccessCta));
-    await tester.pumpAndSettle();
-    expect(find.text(PaymentStrings.subscriptionSuccessTitle), findsNothing);
-  });
-
-  testWidgets('a restored result shows the restored-purchases dialog', (tester) async {
-    final client = _FakeClient()..paywallResult = PaywallResult.restored;
-    final service = RevenueCatService.forTest(client);
-    await service.init();
-
-    await tester.pumpWidget(_app(service));
-    await tester.pumpAndSettle();
-
-    client.info = _customerInfo(active: {RevenueCatService.entitlementId: _entitlement()});
-    await tester.tap(find.text(SettingsStrings.storeSubscription));
-    await tester.pumpAndSettle();
-
-    expect(find.text(PaymentStrings.subscriptionRestoredTitle), findsOneWidget);
-    expect(find.text(PaymentStrings.subscriptionSuccessTitle), findsNothing);
-  });
-
-  for (final result in [
-    PaywallResult.cancelled,
-    PaywallResult.error,
-    PaywallResult.notPresented,
-  ]) {
-    testWidgets('a $result result never shows the unlock dialog', (tester) async {
-      final client = _FakeClient()..paywallResult = result;
-      final service = RevenueCatService.forTest(client);
-      await service.init();
-
-      await tester.pumpWidget(_app(service));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text(SettingsStrings.storeSubscription));
-      await tester.pumpAndSettle();
-
-      expect(find.text(PaymentStrings.subscriptionSuccessTitle), findsNothing);
-      expect(find.text(PaymentStrings.subscriptionRestoredTitle), findsNothing);
-    });
-  }
 
   testWidgets('an already-active subscriber opens the Customer Center instead of the paywall', (tester) async {
     final client = _FakeClient()..info = _customerInfo(active: {RevenueCatService.entitlementId: _entitlement()});

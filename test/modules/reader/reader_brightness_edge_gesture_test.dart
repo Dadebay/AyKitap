@@ -1,10 +1,9 @@
 import 'package:aykitap/modules/reader/widgets/reader_brightness_edge_gesture.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('left middle long press and upward drag raises brightness',
-      (tester) async {
+  testWidgets('left middle long press and upward drag raises brightness', (tester) async {
     final values = <double>[];
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -45,8 +44,7 @@ void main() {
       ),
     ));
     final rect = tester.getRect(find.byType(ReaderBrightnessEdgeGesture));
-    final gesture =
-        await tester.startGesture(Offset(rect.left + 12, rect.center.dy));
+    final gesture = await tester.startGesture(Offset(rect.left + 12, rect.center.dy));
     await gesture.moveBy(const Offset(0, -88));
     await gesture.up();
     await tester.pump();

@@ -77,23 +77,40 @@ class ReaderStrings {
       ru: 'Книга открывается...',
       tr: 'Kitap açılıyor...',
       en: 'Opening the book...');
-  static String get completionTitle => t(
-      tk: 'Gutlaýarys! Kitaby tamamladyňyz',
-      ru: 'Поздравляем! Вы дочитали книгу',
-      tr: 'Tebrikler! Kitabı bitirdiniz',
-      en: 'Congratulations! You finished the book');
-  static String get completionSubtitle => t(
-      tk: 'Okan ýeriňiz ýatda saklandy. Indiki kitaba geçmäge taýynmy?',
-      ru: 'Место чтения сохранено. Готовы к следующей книге?',
-      tr: 'Okuma konumun kaydedildi. Sıradaki kitaba hazır mısın?',
-      en: 'Your place is saved. Ready for the next book?');
-  static String get completionHome =>
-      t(tk: 'Baş sahypa', ru: 'Главная', tr: 'Ana sayfa', en: 'Home');
-  static String get completionShelf => t(
-      tk: 'Kitap tekjäm',
-      ru: 'Моя библиотека',
-      tr: 'Kitaplığım',
-      en: 'My bookshelf');
+  static String get openingStalledTitle => t(
+      tk: 'Kitap açylmagy uzaga çekdi',
+      ru: 'Книга открывается слишком долго',
+      tr: 'Kitabın açılması uzun sürdü',
+      en: 'The book is taking too long to open');
+  static String get openingStalledMessage => t(
+      tk: 'Açylyş 92%-de 20 sekuntdan köp garaşdy. Näsazlygy bize habar bermek isleýärsiňizmi? Kitap, enjam we programma maglumatlary goşular.',
+      ru: 'Загрузка задержалась на 92% более 20 секунд. Сообщить о проблеме? Мы добавим сведения о книге, устройстве и приложении.',
+      tr: 'Açılış 20 saniyeden uzun süredir %92’de bekliyor. Sorunu bildirmek ister misiniz? Kitap, cihaz ve uygulama bilgileri eklenecek.',
+      en: 'Opening has stayed at 92% for over 20 seconds. Report the problem? Book, device and app details will be included.');
+  static String get openingStalledSend =>
+      t(tk: 'Habar ber', ru: 'Отправить', tr: 'Bildir', en: 'Report');
+  static String get openingStalledLater =>
+      t(tk: 'Soňra', ru: 'Позже', tr: 'Daha sonra', en: 'Later');
+  static String get openingFailedTitle => t(
+      tk: 'Kitap açylmady',
+      ru: 'Книга не открылась',
+      tr: 'Kitap açılamadı',
+      en: 'The book could not open');
+  static String get openingFailedReportMessage => t(
+      tk: 'Näsazlygy bize habar bermek isleýärsiňizmi? Kitap, enjam we programma maglumatlary goşular.',
+      ru: 'Сообщить о проблеме? Мы добавим сведения о книге, устройстве и приложении.',
+      tr: 'Sorunu bildirmek ister misiniz? Kitap, cihaz ve uygulama bilgileri eklenecek.',
+      en: 'Report the problem? Book, device and app details will be included.');
+  static String get openingReportFailed => t(
+      tk: 'Habary iberip bolmady. Soňra gaýtadan synanyşyň.',
+      ru: 'Не удалось отправить сообщение. Попробуйте позже.',
+      tr: 'Bildirim gönderilemedi. Daha sonra tekrar deneyin.',
+      en: 'The report could not be sent. Please try again later.');
+  static String get openAgain => t(
+      tk: 'Gaýtadan aç',
+      ru: 'Открыть снова',
+      tr: 'Yeniden aç',
+      en: 'Open again');
   static String get copiedMessage =>
       t(tk: 'Kopyalandy', ru: 'Скопировано', tr: 'Kopyalandı', en: 'Copied');
   static String get epubOpenError => t(

@@ -132,6 +132,11 @@ extension _PdfReaderScreenPageLayer on _PdfReaderScreenState {
                       onViewerReady: (document, controller) => _setState(() {
                         _totalPages = document.pages.length;
                         _isLoading = false;
+                        if (_totalPages > 0) {
+                          _streakPing.onPage(_currentPage,
+                              bookKey: _bookId,
+                              catalogueBookId: widget.realBookId);
+                        }
                       }),
                       onPageChanged: _onPageChanged,
                       // The raw exception is developer noise, not something a
@@ -145,6 +150,7 @@ extension _PdfReaderScreenPageLayer on _PdfReaderScreenState {
                         // has to wait for the frame to finish.
                         WidgetsBinding.instance.addPostFrameCallback((_) {
                           if (!mounted || _error != null) return;
+                          _streakPing.clearPage();
                           _setState(() {
                             _error = ReaderPdfStrings.pdfOpenError;
                             _isLoading = false;

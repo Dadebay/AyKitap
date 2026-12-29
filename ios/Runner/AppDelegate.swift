@@ -4,7 +4,7 @@ import UIKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   // The channel SceneDelegate hands "Open with" file paths to, and the
-  // Dart-side name IncomingFileService listens on (see MainActivity.kt for
+  // Dart-side name IncomingFileService listens on (see AppActivity.kt for
   // the Android counterpart of this contract).
   static let incomingFileChannelName = "com.aykitap.aykitap/incoming_file"
   static var incomingFileChannel: FlutterMethodChannel?
@@ -13,7 +13,7 @@ import UIKit
   static var pendingIncomingFilePath: String?
 
   // Same contract as above, for the `aykitap://book/<id>` deep link (see
-  // MainActivity.kt for the Android counterpart). Dart-side name is
+  // AppActivity.kt for the Android counterpart). Dart-side name is
   // DeepLinkService.
   static let deepLinkChannelName = "com.aykitap.aykitap/deep_link"
   static var deepLinkChannel: FlutterMethodChannel?
@@ -55,6 +55,21 @@ import UIKit
       }
     }
     AppDelegate.deepLinkChannel = deepLinkChannel
+
+    // iOS tells the user each time the icon changes, so only a real change
+    // may reach setAlternateIconName.
+    FlutterMethodChannel(
+      name: "com.aykitap.aykitap/app_icon",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "setNewYear" else { return result(FlutterMethodNotImplemented) }
+      let icon = call.arguments as? Bool == true ? "AppIcon-NewYear" : nil
+      let app = UIApplication.shared
+      guard app.supportsAlternateIcons, app.alternateIconName != icon else { return result(nil) }
+      app.setAlternateIconName(icon) { error in
+        result(error.map { FlutterError(code: "icon", message: $0.localizedDescription, details: nil) })
+      }
+    }
   }
 
   /// Copies a book file handed to us via "Open with" into our own sandbox

@@ -19,35 +19,14 @@ extension _PdfReaderScreenBody on _PdfReaderScreenState {
 
     return Scaffold(
       backgroundColor: bg,
+      // The note sheet opens the keyboard above this reader. Keep PDFium's
+      // viewport fixed so a resize cannot move the visible page underneath it.
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(
               child: ReaderPageViewport(
                   child: _buildPageLayer(bg, isDarkSurface, nightMode))),
-
-          if (_totalPages > 0 &&
-              _currentPage >= _totalPages - 1 &&
-              !_isLoading &&
-              _error == null)
-            Positioned(
-              bottom: _showControls ? 142 : 54,
-              left: 0,
-              right: 0,
-              child: ReaderCompletionCard(
-                onHome: () => leaveFinishedReader(
-                  context,
-                  saveProgress: _saveProgress,
-                  openShelf: false,
-                  isLocalBook: widget.realBookId == null,
-                ),
-                onShelf: () => leaveFinishedReader(
-                  context,
-                  saveProgress: _saveProgress,
-                  openShelf: true,
-                  isLocalBook: widget.realBookId == null,
-                ),
-              ),
-            ),
 
           if (!_isLoading && _error == null)
             Positioned.fill(

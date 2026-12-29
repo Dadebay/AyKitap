@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 import '../../../core/localization/strings/profile_strings.dart';
@@ -102,7 +102,7 @@ class NoteCard extends StatelessWidget {
                   child: image != null && image.isNotEmpty
                       ? NetworkCoverImage(
                           url: ApiConfig.resolveImageUrl(image),
-                          placeholder: (_) => _coverPlaceholder())
+                          shimmer: true, placeholder: (_) => _coverPlaceholder())
                       : _coverPlaceholder(),
                 ),
                 const SizedBox(width: 10),

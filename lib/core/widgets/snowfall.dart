@@ -6,9 +6,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/device_tier.dart';
 
-/// New Year theme switch — on until 13 Jan 2027 (inclusive), then every
-/// festive element (snow, sleigh, splash logo) disappears on its own.
-bool get kNewYearTheme => DateTime.now().isBefore(DateTime(2027, 1, 14));
+/// New Year theme switch — on from 1 December to 13 January every year, by the
+/// phone's own date. Every festive element (snow, sleigh, logo) follows it, so
+/// no release is needed to start or end the season.
+bool get kNewYearTheme => isNewYearSeason(DateTime.now());
+
+@visibleForTesting
+bool isNewYearSeason(DateTime date) =>
+    date.month == 12 || (date.month == 1 && date.day <= 13);
 
 /// Number of screens that asked for the snow to rest (readers: falling flakes
 /// over a page of text are a distraction). >0 hides the snow.

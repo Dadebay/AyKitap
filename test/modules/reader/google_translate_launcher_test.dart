@@ -2,9 +2,9 @@ import 'package:aykitap/core/localization/app_locale.dart';
 import 'package:aykitap/modules/reader/utils/google_translate_launcher.dart';
 import 'package:aykitap/modules/reader/widgets/selection_toolbar.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' as flutter_material;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as flutter_material;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,15 +23,13 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     const channel = MethodChannel('com.aykitap.aykitap/translate');
     String? sent;
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       expect(call.method, 'openSelectedText');
       sent = call.arguments as String;
       return true;
     });
     addTearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
       debugDefaultTargetPlatformOverride = null;
     });
 
@@ -39,13 +37,11 @@ void main() {
     expect(sent, 'A whole sentence.');
   });
 
-  test('Android opens the translation link in Chrome if Translate is absent',
-      () async {
+  test('Android opens the translation link in Chrome if Translate is absent', () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     const channel = MethodChannel('com.aykitap.aykitap/translate');
     final calls = <String>[];
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (call) async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call.method);
       if (call.method == 'openSelectedText') return false;
       final url = Uri.parse(call.arguments as String);
@@ -54,8 +50,7 @@ void main() {
       return true;
     });
     addTearDown(() {
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(channel, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null);
       debugDefaultTargetPlatformOverride = null;
     });
 

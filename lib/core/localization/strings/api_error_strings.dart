@@ -35,11 +35,19 @@ class ApiErrorStrings {
   /// [ApiException] built from a server response goes through it.
   static String? localizeServerMessage(String message) {
     final m = message.toLowerCase();
+    if (m.contains('account is banned')) return accountBanned;
+    if (m.contains('subscription required')) return subscriptionOnlyBook;
     if (m.contains('subscription-only') || m.contains('subscription only')) {
       return subscriptionOnlyBook;
     }
     return null;
   }
+
+  static String get accountBanned => t(
+      tk: 'Hasabyňyz petiklendi. Goldaw bilen habarlaşyň.',
+      ru: 'Ваш аккаунт заблокирован. Обратитесь в поддержку.',
+      tr: 'Hesabınız engellendi. Destek ile iletişime geçin.',
+      en: 'Your account is banned. Please contact support.');
 
   static String get subscriptionOnlyBook => t(
         tk: 'Bu kitap diňe abuna bilen elýeterli.',

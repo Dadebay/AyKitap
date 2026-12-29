@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/strings/profile_strings.dart';
 import '../../../core/theme/app_colors.dart';

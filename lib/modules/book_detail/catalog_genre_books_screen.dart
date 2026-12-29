@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/layout/window_size_class.dart';
 
 import '../../core/localization/strings/book_detail_strings.dart';

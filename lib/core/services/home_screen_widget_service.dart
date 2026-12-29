@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 
@@ -44,7 +46,7 @@ class HomeScreenWidgetService {
           weekRead: weekRead,
         ),
       ]);
-      await _updateNativeWidgets();
+      await Future.wait([_updateBookWidget(), _updateStreakWidget()]);
       await _saveCoverAndRefresh(coverUrl, updateCover: true);
     } catch (error, stackTrace) {
       debugPrint('Home-screen widget sync failed: $error\n$stackTrace');
@@ -71,7 +73,7 @@ class HomeScreenWidgetService {
       );
       // Text and progress appear immediately. A remote cover can arrive in a
       // second lightweight refresh without holding the rest of the widget.
-      await _updateNativeWidgets();
+      await _updateBookWidget();
       await _saveCoverAndRefresh(coverUrl, updateCover: updateCover);
     } catch (error, stackTrace) {
       debugPrint('Home-screen book widget sync failed: $error\n$stackTrace');
@@ -94,7 +96,7 @@ class HomeScreenWidgetService {
         goalMinutes: goalMinutes,
         weekRead: weekRead,
       );
-      await _updateNativeWidgets();
+      await _updateStreakWidget();
     } catch (error, stackTrace) {
       debugPrint('Home-screen streak widget sync failed: $error\n$stackTrace');
     }
@@ -131,11 +133,18 @@ class HomeScreenWidgetService {
     required int goalMinutes,
     required List<bool> weekRead,
   }) async {
+    final now = DateTime.now();
     await Future.wait([
       HomeWidget.saveWidgetData<int>('streak', streak),
       HomeWidget.saveWidgetData<int>('best_streak', bestStreak),
       HomeWidget.saveWidgetData<int>('today_pages', todayPages),
-      HomeWidget.saveWidgetData<int>('today_weekday', DateTime.now().weekday),
+      HomeWidget.saveWidgetData<int>('today_weekday', now.weekday),
+      // Lets the native side notice that midnight (or Monday) has passed
+      // since these numbers were written, without the app being opened.
+      HomeWidget.saveWidgetData<String>(
+          'streak_date',
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-'
+              '${now.day.toString().padLeft(2, '0')}'),
       HomeWidget.saveWidgetData<int>('goal_minutes', goalMinutes),
       HomeWidget.saveWidgetData<String>(
         'week_read',
@@ -152,35 +161,47 @@ class HomeScreenWidgetService {
     if (coverUrl == null || coverUrl.isEmpty) {
       // An empty path shows the native placeholder without sending NSNull.
       await HomeWidget.saveWidgetData<String>('book_cover', '');
-      await _updateNativeWidgets();
+      await HomeWidget.saveWidgetData<String>('book_cover_url', '');
+      await _updateBookWidget();
       return;
+    }
+    final savedUrl = await HomeWidget.getWidgetData<String>('book_cover_url');
+    if (savedUrl == coverUrl) {
+      final path = await HomeWidget.getWidgetData<String>('book_cover');
+      if (path != null && path.isNotEmpty && File(path).existsSync()) return;
+    } else {
+      // Until the new cover arrives (or if it never does, offline), the
+      // placeholder is right and the previous book's cover is wrong.
+      await HomeWidget.saveWidgetData<String>('book_cover', '');
+      await _updateBookWidget();
     }
     try {
       await HomeWidget.saveImage(
         'book_cover',
-        NetworkImage(coverUrl),
+        // Full-size covers exceed what iOS lets a widget draw, and the whole
+        // widget then goes blank.
+        ResizeImage(NetworkImage(coverUrl), width: 360),
         appGroupId: iosAppGroupId,
       );
-      await _updateNativeWidgets();
+      await HomeWidget.saveWidgetData<String>('book_cover_url', coverUrl);
+      await _updateBookWidget();
     } catch (error) {
       // A cover failure must never prevent title/page/streak data appearing.
       debugPrint('Home-screen widget cover could not be cached: $error');
     }
   }
 
-  static Future<void> _updateNativeWidgets() async {
-    await Future.wait([
-      HomeWidget.updateWidget(
+  // iOS throttles reload requests from an app that is on screen, so each sync
+  // refreshes only the widget whose data it wrote.
+  static Future<void> _updateBookWidget() => HomeWidget.updateWidget(
         androidName: _androidBookProvider,
         iOSName: _iosBookKind,
-        qualifiedAndroidName:
-            'com.aykitap.aykitap.AykitapReadingWidgetProvider',
-      ),
-      HomeWidget.updateWidget(
+        qualifiedAndroidName: 'com.aykitap.aykitap.$_androidBookProvider',
+      );
+
+  static Future<void> _updateStreakWidget() => HomeWidget.updateWidget(
         androidName: _androidStreakProvider,
         iOSName: _iosStreakKind,
-        qualifiedAndroidName: 'com.aykitap.aykitap.AykitapStreakWidgetProvider',
-      ),
-    ]);
-  }
+        qualifiedAndroidName: 'com.aykitap.aykitap.$_androidStreakProvider',
+      );
 }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Launch background = @color/splash_bg, which follows the OS light/dark
-     setting (values vs values-night). MainActivity further overrides the
+     setting (values vs values-night). AppActivity further overrides the
      window background with the app's own stored theme, so the manual in-app
      switch always wins before Flutter's themed splash draws. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">

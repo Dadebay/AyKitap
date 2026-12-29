@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -155,6 +155,9 @@ class _StoreSubscriptionScreenState extends State<StoreSubscriptionScreen> {
       if (!mounted || !revenueCat.isPlusActive) {
         rcLog('⚠️ ekran: premium AÇILMADI — başarı ekranı gösterilmiyor '
             '(mounted=$mounted, isPlusActive=${revenueCat.isPlusActive})');
+        if (mounted) {
+          context.showAppSnackBar(PaymentStrings.storePurchasePending);
+        }
         return;
       }
       unawaited(AnalyticsService.instance.logPurchaseStep(

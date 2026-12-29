@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../core/localization/strings/payment_strings.dart';
 import '../../core/services/purchase_mode_service.dart';

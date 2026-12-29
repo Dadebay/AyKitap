@@ -96,15 +96,15 @@ class LibraryStrings {
   static String get delete =>
       t(tk: 'Poz', ru: 'Удалить', tr: 'Sil', en: 'Remove');
   static String deleteReadingConfirm(String title) => t(
-      tk: '«$title» okaýanlarymdan aýrylar we okaýyş göterimi ýitiriler. Kitabyň özi pozulmaýar.',
-      ru: '«$title» исчезнет из «Читаю», прогресс чтения будет сброшен. Сама книга не удаляется.',
-      tr: '«$title» okuduklarımdan kalkar ve okuma ilerlemesi sıfırlanır. Kitabın kendisi silinmez.',
-      en: '“$title” will leave Reading and its reading progress will be lost. The book itself isn\'t deleted.');
+      tk: '«$title» okaýanlarymdan aýrylar we okaýyş göterimi ýitiriler.',
+      ru: '«$title» исчезнет из «Читаю», прогресс чтения будет сброшен.',
+      tr: '«$title» okuduklarımdan kalkar ve okuma ilerlemesi sıfırlanır.',
+      en: '“$title” will leave Reading and its reading progress will be lost.');
   static String deleteFinishedConfirm(String title) => t(
-      tk: '«$title» okap gutaranlarymdan aýrylar we okaýyş göterimi ýitiriler. Kitabyň özi pozulmaýar.',
-      ru: '«$title» исчезнет из «Прочитанные», прогресс чтения будет сброшен. Сама книга не удаляется.',
-      tr: '«$title» bitirdiklerimden kalkar ve okuma ilerlemesi sıfırlanır. Kitabın kendisi silinmez.',
-      en: '“$title” will leave Finished and its reading progress will be lost. The book itself isn\'t deleted.');
+      tk: '«$title» okap gutaranlarymdan aýrylar we okaýyş göterimi ýitiriler.',
+      ru: '«$title» исчезнет из «Прочитанные», прогресс чтения будет сброшен.',
+      tr: '«$title» bitirdiklerimden kalkar ve okuma ilerlemesi sıfırlanır.',
+      en: '“$title” will leave Finished and its reading progress will be lost.');
   static String deletePurchasedConfirm(String title) => t(
       tk: '«$title» satyn alnanlardan aýrylar. Ony täzeden okamak üçin gaýtadan satyn almaly bolarsyňyz.',
       ru: '«$title» исчезнет из купленных. Чтобы снова её читать, придётся купить её заново.',
@@ -115,6 +115,11 @@ class LibraryStrings {
       ru: '«$title» исчезнет из избранного.',
       tr: '«$title» favorilerimden kalkar.',
       en: '“$title” will be removed from Favorites.');
+  static String get downloadRemovalNotice => t(
+      tk: 'Ýer boşatmak üçin kitabyň ýüklenen faýllary hem enjamdan pozular.',
+      ru: 'Загруженные файлы книги также будут удалены с устройства, чтобы освободить место.',
+      tr: 'Yer açmak için kitabın indirilen dosyaları da cihazdan silinir.',
+      en: 'Downloaded files for this book will also be deleted from your device to free up space.');
   static String deleteOwnBookConfirm(String title) => t(
       tk: '«$title» faýly enjamyňyzdan hemişelik pozulýar.',
       ru: 'Файл «$title» будет навсегда удалён с устройства.',

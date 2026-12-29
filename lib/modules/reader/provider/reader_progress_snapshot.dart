@@ -19,7 +19,6 @@ class ReaderProgressSnapshot {
   final String currentHref;
   final String currentTocHref;
   final String? currentChapterTitle;
-  final bool isAtLastPage;
   final bool isBookmarked;
 
   const ReaderProgressSnapshot({
@@ -30,7 +29,6 @@ class ReaderProgressSnapshot {
     this.currentHref = '',
     this.currentTocHref = '',
     this.currentChapterTitle,
-    this.isAtLastPage = false,
     this.isBookmarked = false,
   });
 
@@ -45,7 +43,6 @@ class ReaderProgressSnapshot {
           currentHref == other.currentHref &&
           currentTocHref == other.currentTocHref &&
           currentChapterTitle == other.currentChapterTitle &&
-          isAtLastPage == other.isAtLastPage &&
           isBookmarked == other.isBookmarked);
 
   @override
@@ -57,7 +54,6 @@ class ReaderProgressSnapshot {
         currentHref,
         currentTocHref,
         currentChapterTitle,
-        isAtLastPage,
         isBookmarked,
       );
 
@@ -65,5 +61,5 @@ class ReaderProgressSnapshot {
   String toString() =>
       'ReaderProgressSnapshot(progress: $progress, page: $currentPage/$totalPages, '
       'cfi: $currentCfi, href: $currentHref, tocHref: $currentTocHref, '
-      'chapter: $currentChapterTitle, isAtLastPage: $isAtLastPage, isBookmarked: $isBookmarked)';
+      'chapter: $currentChapterTitle, isBookmarked: $isBookmarked)';
 }

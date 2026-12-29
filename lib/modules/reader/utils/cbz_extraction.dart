@@ -8,6 +8,17 @@ import 'package:archive/archive.dart';
 /// function's doc for why that matters.
 const cbzImageExtensions = {'.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp'};
 
+/// Whether a zip entry is a page. macOS adds a `__MACOSX/._page1.jpg` stub
+/// beside every real image; those are not pictures and showed as blank pages.
+bool isCbzPage(String name) {
+  final file = name.substring(name.lastIndexOf('/') + 1);
+  final dot = file.lastIndexOf('.');
+  return !file.startsWith('.') &&
+      !name.startsWith('__MACOSX/') &&
+      dot != -1 &&
+      cbzImageExtensions.contains(file.substring(dot).toLowerCase());
+}
+
 /// Orders "page2.jpg" before "page10.jpg" — plain string sort would put
 /// "page10" first, scrambling any chapter with 10+ pages. Top-level for the
 /// same reason as [cbzImageExtensions].
@@ -72,12 +83,9 @@ Future<(List<String> pagePaths, bool noImages)> extractCbzOnIsolate(
   try {
     final archive = ZipDecoder().decodeStream(input);
 
-    final imageEntries = archive.files.where((f) {
-      if (!f.isFile) return false;
-      final dot = f.name.lastIndexOf('.');
-      if (dot == -1) return false;
-      return cbzImageExtensions.contains(f.name.substring(dot).toLowerCase());
-    }).toList()
+    final imageEntries = archive.files
+        .where((f) => f.isFile && isCbzPage(f.name))
+        .toList()
       ..sort((a, b) => compareCbzPagesNaturally(a.name, b.name));
 
     if (imageEntries.isEmpty) return (const <String>[], true);

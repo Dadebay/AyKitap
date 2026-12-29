@@ -260,6 +260,11 @@ class PaymentStrings {
       ru: 'Активная покупка не найдена',
       tr: 'Aktif satın alma bulunamadı',
       en: 'No active purchase found');
+  static String get storePurchasePending => t(
+      tk: 'Töleg kabul edildi, Premium birnäçe minutda açylar. Açylmasa «Satyn almalary dikelt» düwmesine basyň',
+      ru: 'Оплата принята, Premium откроется через несколько минут. Если нет — нажмите «Восстановить покупки»',
+      tr: 'Ödeme alındı, Premium birkaç dakika içinde açılacak. Açılmazsa «Satın alımları geri yükle» düğmesine basın',
+      en: 'Payment received. Premium will unlock within a few minutes. If not, tap “Restore purchases”');
   static String get storePurchaseFailed => t(
       tk: 'Satyn alyp bolmady',
       ru: 'Не удалось совершить покупку',

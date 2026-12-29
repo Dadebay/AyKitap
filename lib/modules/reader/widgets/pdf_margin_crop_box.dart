@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Trims the blank print margins a PDF page carries down each side, so the
 /// text block fills the screen's width instead of floating in the middle of

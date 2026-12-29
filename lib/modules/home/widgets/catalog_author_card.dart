@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/localization/strings/author_strings.dart';
 import '../../../core/navigation/app_navigator.dart';

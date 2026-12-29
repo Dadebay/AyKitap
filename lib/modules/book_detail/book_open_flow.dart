@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/localization/strings/book_detail_strings.dart';
@@ -12,6 +12,7 @@ import '../../core/navigation/app_hero_tags.dart';
 import '../../core/navigation/app_navigator.dart';
 import '../../core/network/api_config.dart';
 import '../../core/network/api_exception.dart';
+import '../../core/localization/strings/api_error_strings.dart';
 import '../../core/services/account_service.dart';
 import '../../core/services/auth_session.dart';
 import '../../core/services/book_access_service.dart';

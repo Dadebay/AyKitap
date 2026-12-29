@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/localization/strings/home_strings.dart';
 import '../../core/models/collection.dart';
 import '../../core/models/library_book.dart';

@@ -76,6 +76,10 @@ void main() {
   });
 
   testWidgets('a short name still renders on a single line', (tester) async {
+    // Above 600px the card switches to its larger tablet type.
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(wrap(_collection(name: 'Täzeler')));
     await tester.pump();
 

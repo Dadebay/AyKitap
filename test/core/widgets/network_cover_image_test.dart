@@ -10,6 +10,7 @@ import 'package:aykitap/core/widgets/network_cover_image.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shimmer/shimmer.dart';
 
 const _url = 'https://example.com/cover.jpg';
 
@@ -192,6 +193,36 @@ void main() {
     ));
 
     expect(_cached(tester).fit, BoxFit.contain);
+  });
+
+  testWidgets('shimmer shows the app name while loading, the fallback on error, '
+      'and holds still under reduce motion', (tester) async {
+    late BuildContext context;
+    Widget cover({bool still = false}) => MaterialApp(
+          home: MediaQuery(
+            data: MediaQueryData(disableAnimations: still),
+            child: Builder(builder: (c) {
+              context = c;
+              return const Center(
+                child: SizedBox(
+                  width: 40,
+                  height: 56,
+                  child: NetworkCoverImage(
+                      url: _url, shimmer: true, placeholder: _placeholder),
+                ),
+              );
+            }),
+          ),
+        );
+
+    await tester.pumpWidget(cover());
+    expect(find.text('Aýkitap'), findsOneWidget);
+    expect(find.byType(Shimmer), findsOneWidget);
+    expect(_cached(tester).errorWidget!(context, _url, 'x'), isA<SizedBox>());
+
+    await tester.pumpWidget(cover(still: true));
+    expect(find.text('Aýkitap'), findsOneWidget);
+    expect(find.byType(Shimmer), findsNothing);
   });
 }
 

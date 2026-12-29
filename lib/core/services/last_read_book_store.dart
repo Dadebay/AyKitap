@@ -37,7 +37,8 @@ class LastReadBook {
     required this.page,
   });
 
-  LastReadBook copyWith({String? path, String? format, int? page}) =>
+  LastReadBook copyWith(
+          {String? path, String? format, int? page, int? pageCount}) =>
       LastReadBook(
         bookId: bookId,
         title: title,
@@ -45,7 +46,7 @@ class LastReadBook {
         image: image,
         path: path ?? this.path,
         format: format ?? this.format,
-        pageCount: pageCount,
+        pageCount: pageCount ?? this.pageCount,
         page: page ?? this.page,
       );
 
@@ -107,7 +108,7 @@ class LastReadBookStore extends ChangeNotifier {
     required String format,
   }) async {
     await load();
-    final existingPage = _book?.bookId == book.id ? _book!.page : 0;
+    final existing = _book?.bookId == book.id ? _book : null;
     // Every path that opens a catalogue book's reader comes through here, so
     // this is where "and when" gets recorded for the shelves to sort by —
     // rather than at each of the five call sites, one of which would
@@ -117,12 +118,12 @@ class LastReadBookStore extends ChangeNotifier {
     _book = LastReadBook(
       bookId: book.id,
       title: book.name,
-      author: authorNames.isEmpty ? null : authorNames,
+      author: authorNames.isEmpty ? existing?.author : authorNames,
       image: book.image,
       path: path,
       format: format.toLowerCase(),
-      pageCount: book.pageCount,
-      page: existingPage,
+      pageCount: existing?.pageCount ?? book.pageCount,
+      page: existing?.page ?? 0,
     );
     await _persist();
     unawaited(_syncWidget(includeCover: true));
@@ -130,13 +131,20 @@ class LastReadBookStore extends ChangeNotifier {
   }
 
   /// Reader views call this alongside their normal page persistence.
-  Future<void> updatePage({required int bookId, required int page}) async {
+  /// [pageCount] is the reader's own total: its pages rarely line up with the
+  /// catalogue's printed count, and "page 310 of 225" is what mixing them gives.
+  Future<void> updatePage(
+      {required int bookId, required int page, int? pageCount}) async {
     await load();
     final current = _book;
-    if (current == null || current.bookId != bookId || current.page == page) {
+    final total = pageCount != null && pageCount > 0 ? pageCount : null;
+    if (current == null ||
+        current.bookId != bookId ||
+        (current.page == page &&
+            (total == null || total == current.pageCount))) {
       return;
     }
-    _book = current.copyWith(page: page);
+    _book = current.copyWith(page: page, pageCount: total);
     await _persist();
     unawaited(_syncWidget());
     notifyListeners();

@@ -1,10 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 import '../../../core/localization/strings/streak_strings.dart';
 import '../../../core/models/streak.dart';
 import '../../../core/services/streak_service.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/utils/reading_day.dart';
 
 String _dayLabel(DateTime date, DateTime today) {
   final isToday = date.year == today.year &&
@@ -46,7 +47,7 @@ class StreakHistoryList extends StatelessWidget {
                       fontSize:
                           MediaQuery.sizeOf(context).width >= 700 ? 16 : 13)))
         else
-          _HistoryRows(streak.history, streak.today?.date ?? DateTime.now()),
+          _HistoryRows(streak.history, readingDay()),
         if (streak.historyHasMore && streak.history.isNotEmpty) ...[
           const SizedBox(height: 12),
           _LoadMoreButton(

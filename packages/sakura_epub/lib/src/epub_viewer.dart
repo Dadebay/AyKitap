@@ -10,17 +10,9 @@ import 'package:sakura_epub/sakura_epub.dart';
 import 'utils.dart';
 import 'utils/pinch_scale_tracker.dart';
 
-String _base64EncodeIsolate(Uint8List data) => base64Encode(data);
-
-Future<String> _base64EncodeFileIsolate(String path) async =>
-    base64Encode(await File(path).readAsBytes());
-
-Future<String> _encodeBase64(Uint8List data) async {
-  if (data.lengthInBytes < 512 * 1024) {
-    return base64Encode(data);
-  }
-  return compute(_base64EncodeIsolate, data);
-}
+/// Bytes sent to the WebView per bridge call. A multiple of three, so every
+/// chunk is a complete base64 string on its own.
+const _bookChunkBytes = 3 * 256 * 1024;
 
 /// Callback for text selection events with WebView-relative coordinates.
 ///
@@ -65,6 +57,8 @@ class EpubViewer extends StatefulWidget {
     this.onInitialPositionLoading,
     this.onInitialPositionLoaded,
     this.onEpubLoadFailed,
+    this.onOpeningProgress,
+    this.onRendererGone,
     this.onTouchDown,
     this.onTouchUp,
     this.onPinchScaleEnd,
@@ -82,8 +76,8 @@ class EpubViewer extends StatefulWidget {
   ///opf format is not tested, use with caution
   final EpubSource epubSource;
 
-  /// Two-finger text zoom, reported once on release so EPUB pagination does
-  /// not thrash while the reader is moving their fingers.
+  /// Optional two-finger scale callback, reported once on release. Native
+  /// WebView page magnification works independently when this is null.
   final ValueChanged<double>? onPinchScaleEnd;
 
   ///Initial cfi string to  specify which part of epub to load initially
@@ -149,6 +143,14 @@ class EpubViewer extends StatefulWidget {
   ///Without this, a bad file leaves the caller waiting on [onEpubLoaded]
   ///forever with no signal that it never will fire.
   final VoidCallback? onEpubLoadFailed;
+
+  /// Fired whenever opening moves forward, so a caller's watchdog can tell a
+  /// slow phone still working through a large book from one that is stuck.
+  final VoidCallback? onOpeningProgress;
+
+  /// Fired instead of [onEpubLoadFailed] when the OS takes the WebView's
+  /// renderer away. This viewer is dead afterwards; mount a new one to resume.
+  final VoidCallback? onRendererGone;
 
   ///Call back when text selection changes
   final ValueChanged<EpubTextSelection>? onTextSelected;
@@ -288,13 +290,20 @@ class _EpubViewerState extends State<EpubViewer> {
   Timer? _longPressSelectionTimer;
 
   InAppWebViewController? webViewController;
+  bool _bookLoadStarted = false;
+  bool _openingFailed = false;
 
   InAppWebViewSettings settings = InAppWebViewSettings(
     isInspectable: kDebugMode,
     javaScriptEnabled: true,
+    useOnRenderProcessGone: true,
     mediaPlaybackRequiresUserGesture: false,
     transparentBackground: true,
-    supportZoom: false,
+    // Let the WebView magnify the current page around the fingers. Changing
+    // the EPUB font size on pinch repaginates and moves the reading position.
+    supportZoom: true,
+    builtInZoomControls: true,
+    displayZoomControls: false,
     allowsInlineMediaPlayback: true,
     disableLongPressContextMenuOnLinks: false,
     iframeAllowFullscreen: true,
@@ -385,8 +394,23 @@ class _EpubViewerState extends State<EpubViewer> {
 
   void addJavaScriptHandlers() {
     webViewController?.addJavaScriptHandler(
+      handlerName: 'openingStage',
+      callback: (data) {
+        if (!mounted || _openingFailed || widget.epubController.isBookLoaded) {
+          return;
+        }
+        if (data.isNotEmpty &&
+            const ['opening_archive', 'archive_opened'].contains(data[0])) {
+          widget.epubController.recordOpeningDiagnostic('stage', data[0]);
+          widget.onOpeningProgress?.call();
+        }
+      },
+    );
+    webViewController?.addJavaScriptHandler(
       handlerName: "displayed",
       callback: (data) {
+        if (!mounted || _openingFailed) return;
+        widget.epubController.recordOpeningDiagnostic('stage', 'displayed');
         widget.epubController.markBookLoaded();
         widget.onEpubLoaded?.call();
       },
@@ -395,7 +419,7 @@ class _EpubViewerState extends State<EpubViewer> {
     webViewController?.addJavaScriptHandler(
       handlerName: "displayError",
       callback: (data) {
-        widget.onEpubLoadFailed?.call();
+        _failOpening('display_error');
       },
     );
 
@@ -614,14 +638,7 @@ class _EpubViewerState extends State<EpubViewer> {
 
     webViewController?.addJavaScriptHandler(
       handlerName: "readyToLoad",
-      callback: (data) async {
-        try {
-          await loadBook();
-        } catch (error) {
-          if (kDebugMode) debugPrint('EPUB load failed: $error');
-          if (mounted) widget.onEpubLoadFailed?.call();
-        }
-      },
+      callback: (data) => _startBookLoad(),
     );
 
     webViewController?.addJavaScriptHandler(
@@ -758,6 +775,86 @@ class _EpubViewerState extends State<EpubViewer> {
     );
   }
 
+  void _rendererGone(String code) =>
+      _failOpening(code, notify: widget.onRendererGone);
+
+  void _failOpening(String code, {VoidCallback? notify}) {
+    if (!mounted || _openingFailed) return;
+    _openingFailed = true;
+    widget.epubController.recordOpeningDiagnostic('error', code);
+    debugPrint(
+        'EPUB opening failed: ${widget.epubController.openingDiagnostics}');
+    (notify ?? widget.onEpubLoadFailed)?.call();
+  }
+
+  Future<void> _recordWebViewVersion() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final info = await InAppWebViewController.getCurrentWebViewPackage();
+      if (!mounted || info == null) return;
+      widget.epubController.recordOpeningDiagnostic(
+          'WebView', '${info.packageName} ${info.versionName}');
+    } catch (_) {
+      // Opening the book must not depend on diagnostic package lookup.
+    }
+  }
+
+  Future<void> _startBookLoad() async {
+    // Both the JS bridge and onLoadStop may arrive, in either order. Loading
+    // twice would replace the rendition and strand its first display promise.
+    if (!mounted || _bookLoadStarted || _openingFailed) return;
+    _bookLoadStarted = true;
+    try {
+      await loadBook();
+    } catch (error) {
+      if (kDebugMode) debugPrint('EPUB load failed: $error');
+      _failOpening('load_exception');
+    }
+  }
+
+  Future<void> _callOrThrow(
+      String functionBody, Map<String, dynamic> arguments) async {
+    final result = await webViewController?.callAsyncJavaScript(
+        functionBody: functionBody, arguments: arguments);
+    if (result == null || result.error != null) {
+      throw StateError(result?.error ?? 'WebView is gone');
+    }
+  }
+
+  /// Streams the book into the page piece by piece, so neither side ever
+  /// holds a base64 copy of the whole file.
+  Future<void> _sendBookData() async {
+    Future<void> send(List<int> bytes) async {
+      await _callOrThrow(
+          'appendBookData(chunk);', {'chunk': base64Encode(bytes)});
+      if (mounted) widget.onOpeningProgress?.call();
+    }
+
+    final path = widget.epubSource.filePath;
+    if (path == null) {
+      final bytes = await widget.epubSource.epubData;
+      await _callOrThrow('beginBookData(total);', {'total': bytes.length});
+      for (var at = 0; mounted && at < bytes.length; at += _bookChunkBytes) {
+        final end = at + _bookChunkBytes;
+        await send(Uint8List.sublistView(
+            bytes, at, end < bytes.length ? end : bytes.length));
+      }
+      return;
+    }
+    final file = await File(path).open();
+    try {
+      await _callOrThrow(
+          'beginBookData(total);', {'total': await file.length()});
+      while (mounted) {
+        final bytes = await file.read(_bookChunkBytes);
+        if (bytes.isEmpty) break;
+        await send(bytes);
+      }
+    } finally {
+      await file.close();
+    }
+  }
+
   Future<void> loadBook() async {
     final displaySettings = widget.displaySettings ?? EpubDisplaySettings();
     String manager = displaySettings.manager.name;
@@ -798,20 +895,15 @@ class _EpubViewerState extends State<EpubViewer> {
 
     bool clearSelectionOnPageChange = widget.clearSelectionOnPageChange;
 
-    // File sources stay off the UI isolate and are released by the worker as
-    // soon as encoding finishes. Previously the source retained the raw EPUB
-    // for the entire WebView lifetime, alongside the base64 and JS copies.
-    final filePath = widget.epubSource.filePath;
-    final base64Data = filePath == null
-        ? await _encodeBase64(await widget.epubSource.epubData)
-        : await compute(_base64EncodeFileIsolate, filePath);
+    widget.epubController.recordOpeningDiagnostic('stage', 'reading_file');
+    await _sendBookData();
     if (!mounted) return;
 
-    await webViewController?.callAsyncJavaScript(
+    widget.epubController.recordOpeningDiagnostic('stage', 'starting_epub_js');
+    final result = await webViewController?.callAsyncJavaScript(
       functionBody:
-          'loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScriptedContent, direction, useCustomSwipe, backgroundColor, foregroundColor, fontSize, clearSelectionOnNav, selectAnnotationRangeParam, customCss, savedLocations, fontFamily, fontBase64, fontMimeType)',
+          'loadBook(cfi, initialXPath, manager, flow, spread, snap, allowScriptedContent, direction, useCustomSwipe, backgroundColor, foregroundColor, fontSize, clearSelectionOnNav, selectAnnotationRangeParam, customCss, savedLocations, fontFamily, fontBase64, fontMimeType); return true;',
       arguments: {
-        'data': base64Data,
         'cfi': cfi,
         'initialXPath': initialXPath,
         'manager': manager,
@@ -833,6 +925,10 @@ class _EpubViewerState extends State<EpubViewer> {
         'fontMimeType': widget.initialFontMimeType,
       },
     );
+    if (!mounted || _openingFailed) return;
+    if (result == null || result.error != null || result.value != true) {
+      _failOpening('javascript_start_failed');
+    }
   }
 
   @override
@@ -854,6 +950,9 @@ class _EpubViewerState extends State<EpubViewer> {
       onWebViewCreated: (controller) async {
         webViewController = controller;
         widget.epubController.setWebViewController(controller);
+        widget.epubController
+            .recordOpeningDiagnostic('stage', 'loading_reader_html');
+        unawaited(_recordWebViewVersion());
         addJavaScriptHandlers();
       },
       onLoadStart: (controller, url) {},
@@ -869,8 +968,18 @@ class _EpubViewerState extends State<EpubViewer> {
       shouldOverrideUrlLoading: (controller, navigationAction) async {
         return NavigationActionPolicy.ALLOW;
       },
-      onLoadStop: (controller, url) async {},
-      onReceivedError: (controller, request, error) {},
+      onLoadStop: (controller, url) => _startBookLoad(),
+      onReceivedError: (controller, request, error) {
+        if (request.isForMainFrame == true) {
+          _failOpening('reader_html_${error.type}');
+        }
+      },
+      onRenderProcessGone: (controller, detail) {
+        _rendererGone(detail.didCrash ? 'renderer_crash' : 'renderer_killed');
+      },
+      onWebContentProcessDidTerminate: (controller) {
+        _rendererGone('web_content_terminated');
+      },
       onProgressChanged: (controller, progress) {},
       onUpdateVisitedHistory: (controller, url, androidIsReload) {},
       onConsoleMessage: (controller, consoleMessage) {

@@ -45,6 +45,7 @@ extension _CbzReaderScreenScroll on _CbzReaderScreenState {
             itemBuilder: (_, i) => ColoredBox(
               color: bg,
               child: Image.file(
+                errorBuilder: _brokenPage,
                 File(_pagePaths[i]),
                 fit: BoxFit.fitWidth,
                 width: width,

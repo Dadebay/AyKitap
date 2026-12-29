@@ -5,10 +5,13 @@ part of 'book_download_service.dart';
 /// every expression here is unchanged from before the split.
 extension _BookDownloadServiceImpl on BookDownloadService {
   Future<String> _ensureDownloaded(
-      {required int bookId, required BookFile file}) async {
+      {required int bookId,
+      required BookFile file,
+      required CancelToken cancelToken}) async {
     try {
       final store = DownloadedFilesStore.instance;
       await store.load();
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
 
       final existing = store.find(bookId, file.fileFormat);
       if (existing != null && await File(existing.path).exists()) {
@@ -21,27 +24,22 @@ extension _BookDownloadServiceImpl on BookDownloadService {
       // cleared) is still a complete download — `.part` is what a partial
       // one looks like, and that never gets this name.
       if (!await File(destPath).exists()) {
-        final cancelToken = CancelToken();
-        _cancelTokens[bookId] = cancelToken;
         _progress[bookId] = 0;
         _notify();
-        try {
-          await _download(
-            file: file,
-            destPath: destPath,
-            cancelToken: cancelToken,
-            onProgress: (received, total) {
-              if (total > 0) {
-                _progress[bookId] = received / total;
-                _notify();
-              }
-            },
-          );
-        } finally {
-          _cancelTokens.remove(bookId);
-        }
+        await _download(
+          file: file,
+          destPath: destPath,
+          cancelToken: cancelToken,
+          onProgress: (received, total) {
+            if (total > 0) {
+              _progress[bookId] = received / total;
+              _notify();
+            }
+          },
+        );
       }
 
+      if (cancelToken.isCancelled) throw cancelToken.cancelError!;
       await store.add(DownloadedFileEntry(
         bookId: bookId,
         format: file.fileFormat.toLowerCase(),
@@ -51,6 +49,7 @@ extension _BookDownloadServiceImpl on BookDownloadService {
       ));
       return destPath;
     } finally {
+      _cancelTokens.remove(bookId);
       _inFlight.remove(bookId);
       _progress.remove(bookId);
       _notify();
@@ -74,6 +73,7 @@ extension _BookDownloadServiceImpl on BookDownloadService {
       if (link.url.isEmpty) {
         throw const ApiException('Kitabyň faýly tapylmady.');
       }
+      if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
       try {
         await BookDownloadService._downloader.download(link.url, tmpPath,
             onReceiveProgress: onProgress, cancelToken: cancelToken);
@@ -103,6 +103,7 @@ extension _BookDownloadServiceImpl on BookDownloadService {
           throw const ApiException('Faýl doly ýüklenmedi. Gaýtadan synanyşyň.');
         }
       }
+      if (cancelToken?.isCancelled ?? false) throw cancelToken!.cancelError!;
       await tmp.rename(destPath);
     } on DioException catch (e) {
       await _deleteQuietly(tmpPath);

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/localization/strings/reader_strings.dart';
 import '../../../core/theme/app_colors.dart';
@@ -14,9 +14,15 @@ import '../../../core/theme/app_colors.dart';
 class EpubErrorView extends StatelessWidget {
   final Color bgColor;
   final bool isDarkPage;
+  final VoidCallback? onRetry;
+  final VoidCallback? onReportProblem;
 
   const EpubErrorView(
-      {super.key, required this.bgColor, required this.isDarkPage});
+      {super.key,
+      required this.bgColor,
+      required this.isDarkPage,
+      this.onRetry,
+      this.onReportProblem});
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +62,21 @@ class EpubErrorView extends StatelessWidget {
                       height: 1.45,
                     ),
                   ),
+                  if (onRetry != null) ...[
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      onPressed: onRetry,
+                      style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white),
+                      child: Text(ReaderStrings.openAgain),
+                    ),
+                  ],
+                  if (onReportProblem != null)
+                    TextButton(
+                      onPressed: onReportProblem,
+                      child: Text(ReaderStrings.openingStalledSend),
+                    ),
                 ],
               ),
             )),

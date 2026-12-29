@@ -1,5 +1,5 @@
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +18,7 @@ import '../../reader/provider/reader_provider.dart';
 import '../../reader/utils/pdf_book_opener.dart';
 import '../../reader/views/cbz_reader_screen.dart';
 import '../../reader/views/reader_view.dart';
+import '../../reader/widgets/reader_entrance.dart';
 import 'shelf_delete.dart';
 import 'shelf_grid.dart';
 
@@ -72,8 +73,9 @@ class _OwnBooksTabState extends State<OwnBooksTab> {
             title: book.title,
             bookId: stableBookKey(book.id)));
       case OwnBookFormat.epub:
-        context.push(
-          ChangeNotifierProvider(
+        pushReaderRoute(
+          context,
+          reader: ChangeNotifierProvider(
             create: (_) => ReaderProvider(),
             child: ReaderScreen(
                 bookPath: book.filePath,
@@ -105,39 +107,22 @@ class _OwnBooksTabState extends State<OwnBooksTab> {
     final books = context.watch<OwnBooksStore>().books;
     return CustomScrollView(
       slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
-          sliver: SliverToBoxAdapter(
-              child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(LibraryStrings.addedBooks,
-                  style: TextStyle(
-                      color: AppColors.white,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 12),
-            ],
-          )),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: ShelfGridSliver(
-            // Slot 0 is the "add file" tile, drawn as a book on the shelf.
-            itemCount: books.length + 1,
-            itemBuilder: (context, i) {
-              if (i == 0) {
-                return _AddBookTile(picking: _picking, onTap: _pickFile);
-              }
-              final book = books[i - 1];
-              return OwnBookSpineCover(
-                key: ValueKey(book.id),
-                book: book,
-                onTap: () => _openBook(book),
-                onLongPress: () => _confirmDelete(book),
-              );
-            },
-          ),
+        ShelfGridSliver(
+          // The wooden shelf fills the tab like the catalogue shelves; its
+          // own row padding keeps the covers inside the frame.
+          itemCount: books.length + 1,
+          itemBuilder: (context, i) {
+            if (i == 0) {
+              return _AddBookTile(picking: _picking, onTap: _pickFile);
+            }
+            final book = books[i - 1];
+            return OwnBookSpineCover(
+              key: ValueKey(book.id),
+              book: book,
+              onTap: () => _openBook(book),
+              onLongPress: () => _confirmDelete(book),
+            );
+          },
         ),
         SliverPadding(
           // See [WheelNavBar.clearance] — the wheel is drawn over this content.

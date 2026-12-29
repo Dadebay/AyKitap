@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/network/api_config.dart';
 import '../../../core/theme/app_colors.dart';
@@ -48,7 +48,7 @@ class BookCoverThumb extends StatelessWidget {
           child: hasImage
               ? NetworkCoverImage(
                   url: ApiConfig.resolveImageUrl(url),
-                  placeholder: (_) => _coverPlaceholder())
+                  shimmer: true, placeholder: (_) => _coverPlaceholder())
               : _coverPlaceholder(),
         ),
       ),

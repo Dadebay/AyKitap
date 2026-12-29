@@ -22,6 +22,9 @@ extension _CbzReaderScreenBody on _CbzReaderScreenState {
 
     return Scaffold(
       backgroundColor: bg,
+      // Notes use an autofocus text field. Keep the page/list viewport fixed
+      // while its keyboard is open, including in continuous scroll mode.
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           if (_error == null && !_isLoading)
@@ -42,36 +45,13 @@ extension _CbzReaderScreenBody on _CbzReaderScreenState {
                                 maxScale: 4,
                                 child: Center(
                                   child: Image.file(File(_pagePaths[i]),
+                                      errorBuilder: _brokenPage,
                                       fit: _fit, cacheWidth: pageCacheWidth),
                                 ),
                               ),
                             ),
                           ),
                   )),
-            ),
-
-          if (_totalPages > 0 &&
-              _currentPage >= _totalPages - 1 &&
-              !_isLoading &&
-              _error == null)
-            Positioned(
-              bottom: _showControls ? 142 : 54,
-              left: 0,
-              right: 0,
-              child: ReaderCompletionCard(
-                onHome: () => leaveFinishedReader(
-                  context,
-                  saveProgress: _saveProgress,
-                  openShelf: false,
-                  isLocalBook: widget.realBookId == null,
-                ),
-                onShelf: () => leaveFinishedReader(
-                  context,
-                  saveProgress: _saveProgress,
-                  openShelf: true,
-                  isLocalBook: widget.realBookId == null,
-                ),
-              ),
             ),
 
           // ── Eye-care (blue-light) wash ─────────────────────────────────
@@ -198,3 +178,8 @@ extension _CbzReaderScreenBody on _CbzReaderScreenState {
     );
   }
 }
+
+/// One damaged picture must not look like a damaged book.
+Widget _brokenPage(BuildContext context, Object error, StackTrace? stack) =>
+    const Center(
+        child: Icon(Icons.broken_image_outlined, size: 48, color: Colors.grey));

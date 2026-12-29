@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
@@ -15,6 +15,10 @@ import '../../core/services/account_service.dart';
 import '../../core/services/auth_session.dart';
 import '../../core/services/premium_access_service.dart';
 import '../../core/services/streak_service.dart';
+import '../../core/services/support_service.dart';
+import '../../core/services/deep_link_service.dart';
+import '../../core/localization/strings/support_strings.dart';
+import '../support/support_screen.dart';
 import '../../core/services/subscription_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/streak_flame.dart';
@@ -38,13 +42,18 @@ part 'profile_screen_entries.dart';
 part 'profile_screen_session.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.isActive = true});
+
+  /// The wheel keeps visited tabs mounted; being mounted does not mean the
+  /// profile is currently visible and should refresh its account statistics.
+  final bool isActive;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
 
-class _ProfileScreenState extends State<ProfileScreen> {
+class _ProfileScreenState extends State<ProfileScreen>
+    with WidgetsBindingObserver {
   bool _isLoggedIn = false;
   String _phone = '';
   String _name = ProfileStrings.defaultReaderName;
@@ -59,9 +68,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refreshSession();
-    StreakService.instance.load();
+    if (widget.isActive) _refreshStreak();
     SubscriptionService.instance.load();
+  }
+
+  void _refreshStreak() {
+    unawaited(StreakService.instance.load(forceRefresh: true));
+    unawaited(SupportService.instance.refreshUnread());
+  }
+
+  @override
+  void didUpdateWidget(covariant ProfileScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) _refreshStreak();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.isActive) {
+      _refreshStreak();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override
@@ -127,6 +161,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _buildNotesButton(context),
                         const SizedBox(height: 12),
                         _buildBookRequestButton(context),
+                        const SizedBox(height: 12),
+                        _buildSupportEntry(context),
                         const SizedBox(height: 12),
                         _buildReportProblemButton(context),
                       ]
@@ -200,7 +236,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       _buildSettingsEntry(context), _buildNotesButton(context)),
                   const SizedBox(height: 12),
                   pair(_buildBookRequestButton(context),
-                      _buildReportProblemButton(context)),
+                      _buildSupportEntry(context)),
+                  const SizedBox(height: 12),
+                  _buildReportProblemButton(context),
                 ],
               ),
             ),

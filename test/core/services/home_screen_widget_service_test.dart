@@ -121,6 +121,30 @@ void main() {
     expect(storage['book_cover'], '/existing-cover.png');
   });
 
+  test('the streak is stamped with its day so the widget can roll over',
+      () async {
+    await syncEmptyBook();
+    final now = DateTime.now();
+    expect(DateTime.parse(storage['streak_date']! as String),
+        DateTime(now.year, now.month, now.day));
+  });
+
+  test('a new book never keeps the previous cover when its own cannot load',
+      () async {
+    storage['book_cover'] = '/previous-cover.png';
+    storage['book_cover_url'] = 'https://example.test/old.jpg';
+    await HomeScreenWidgetService.syncBook(
+      bookId: 479,
+      title: 'Next',
+      page: 0,
+      pageCount: 10,
+      coverUrl: 'https://example.test/new.jpg',
+      updateCover: true,
+    );
+    expect(storage['book_cover'], '');
+    expect(storage['book_cover_url'], isNot('https://example.test/new.jpg'));
+  });
+
   for (final coverUrl in <String?>[null, '']) {
     test('book sync handles missing metadata and a $coverUrl cover safely',
         () async {

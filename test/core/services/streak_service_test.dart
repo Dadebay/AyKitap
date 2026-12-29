@@ -46,21 +46,10 @@ StreakReportResult _report({required int minutes, required int pages}) => Streak
       rewards: const [],
     );
 
-// `rootNavigatorKey.currentState?.overlay?.context` (what
-// `StreakGoalCelebration.show` is actually given) is the *Navigator's own*
-// Overlay's context — `Overlay.of()` only searches ancestors, so without an
-// extra outer Overlay above the whole app, that lookup never finds one, even
-// though the pattern is unrelated to anything under test here.
-Widget _appWithOuterOverlay() => Directionality(
-      textDirection: TextDirection.ltr,
-      child: Overlay(initialEntries: [
-        OverlayEntry(
-          builder: (_) => MaterialApp(
-            navigatorKey: rootNavigatorKey,
-            home: const Scaffold(body: SizedBox()),
-          ),
-        ),
-      ]),
+// Match the app's Navigator structure: there is no extra Overlay above it.
+Widget _appWithNavigator() => MaterialApp(
+      navigatorKey: rootNavigatorKey,
+      home: const Scaffold(body: SizedBox()),
     );
 
 void main() {
@@ -103,7 +92,7 @@ void main() {
   });
 
   testWidgets('a false-to-true goal report shows the celebration once, with the right minutes/pages', (tester) async {
-    await tester.pumpWidget(_appWithOuterOverlay());
+    await tester.pumpWidget(_appWithNavigator());
 
     final service = StreakService.instance;
     service.debugSeedOverviewForTesting(_overview(goalMet: false));
@@ -117,7 +106,7 @@ void main() {
   });
 
   testWidgets('a goal already met this session does not replay the celebration on a later report', (tester) async {
-    await tester.pumpWidget(_appWithOuterOverlay());
+    await tester.pumpWidget(_appWithNavigator());
 
     final service = StreakService.instance;
     // Simulates the goal having already been completed earlier this
@@ -132,7 +121,7 @@ void main() {
   });
 
   testWidgets('a second report on the same already-completed day never re-fires', (tester) async {
-    await tester.pumpWidget(_appWithOuterOverlay());
+    await tester.pumpWidget(_appWithNavigator());
 
     final service = StreakService.instance;
     service.debugSeedOverviewForTesting(_overview(goalMet: false));

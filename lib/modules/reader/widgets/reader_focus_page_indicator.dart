@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// The "N / total" page readout shown at the bottom of the screen while the
 /// reader's chrome is hidden (focus mode) — shared by the PDF and CBZ

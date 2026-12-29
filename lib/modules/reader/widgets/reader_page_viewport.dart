@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps one readable page in the middle of a wide tablet window. The height
 /// remains fixed so opening and closing the reader controls cannot repaginate

@@ -27,60 +27,10 @@ dev_dependencies:
 
 flutter:
 
+  # Only what the reader page loads. The sample fonts, sample images and the
+  # epub.js source map in this package added ~7 MB to the app and nothing uses
+  # them.
   assets:
-    - assets/images/
-    - lib/assets/fonts/
-    - lib/assets/webpage/dist/
+    - lib/assets/webpage/dist/epub.js
+    - lib/assets/webpage/dist/jszip.min.js
     - lib/assets/webpage/html/
-  
-
-
-
-  fonts:
-    #book fonts
-    - family: Gilroy
-      fonts:
-        - asset: lib/assets/fonts/Gilroy-Medium.ttf    
-
-    - family: Alegreya
-      fonts:
-        - asset: lib/assets/fonts/Alegreya.ttf
-    - family: Amazon Ember
-      fonts:
-        - asset: lib/assets/fonts/Amazon-Ember-Regular.ttf
-    - family: Atkinson Hyperlegible
-      fonts:
-        - asset: lib/assets/fonts/AtkinsonHyperlegible-Regular.ttf
-    - family: Bitter Pro
-      fonts:
-        - asset: lib/assets/fonts/BitterPro-Regular.ttf
-    - family: Bookerly
-      fonts:
-        - asset: lib/assets/fonts/Bookerly.ttf
-    - family: Droid Sans
-      fonts:
-        - asset: lib/assets/fonts/DroidSans.ttf
-    - family: EB Garamond
-      fonts:
-        - asset: lib/assets/fonts/EBGaramond-Var.ttf
-    - family: Gentium Book Plus
-      fonts:
-        - asset: lib/assets/fonts/GentiumBookPlus-Regular.ttf
-    - family: Halant
-      fonts:
-        - asset: lib/assets/fonts/Halant-Regular.ttf
-    - family: IBM Plex Sans
-      fonts:
-        - asset: lib/assets/fonts/IBMPlexSans-Regular.ttf
-    - family: LinLibertine
-      fonts:
-        - asset: lib/assets/fonts/LinLibertine-Regular.ttf
-    - family: Literata
-      fonts:
-        - asset: lib/assets/fonts/Literata-Var.ttf
-    - family: Lora
-      fonts:
-        - asset: lib/assets/fonts/Lora-Var.ttf
-    - family: Ubuntu
-      fonts:
-        - asset: lib/assets/fonts/Ubuntu-Var.ttf

@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/strings/onboarding_strings.dart';
 import '../../../core/theme/app_gradients.dart';
+import '../../../core/widgets/app_logo.dart';
 
 /// iPad layout for the sign-in screens: a brand panel on the left and the
 /// form on the right, instead of the phone's single column floating in the
@@ -55,11 +56,7 @@ class _BrandPanel extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(28),
-                    child: Image.asset('assets/images/logo.webp',
-                        width: 104, height: 104, fit: BoxFit.cover),
-                  ),
+                  AppLogo(size: 104, radius: 28),
                   const SizedBox(height: 32),
                   const Text('Aýkitap',
                       style: TextStyle(

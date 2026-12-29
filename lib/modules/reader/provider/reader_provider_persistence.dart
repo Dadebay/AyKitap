@@ -18,10 +18,15 @@ extension ReaderProviderPersistence on ReaderProvider {
   /// open of the same book, not just the first.
   String? get savedLocationsJson => _savedLocationsJson;
 
-  Future<void> _saveProgress() async {
-    if (_bookId == null || _isProgressSaving) return;
-    _isProgressSaving = true;
-    _notify();
+  /// Queued rather than skipped while another save is running: the last page
+  /// before closing is the one that matters most.
+  Future<void> _saveProgress() =>
+      _saveQueue = _saveQueue.then((_) => _writeProgress());
+
+  Future<void> _writeProgress() async {
+    // Before the saved position is read, or while the book is still finding
+    // it, what is on disk is better than what is in memory.
+    if (_bookId == null || !_initialized || _restoringPosition) return;
 
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -29,7 +34,9 @@ extension ReaderProviderPersistence on ReaderProvider {
       await prefs.setInt('book_${_bookId}_page', _currentPage);
       await LastReadBookStore.instance.updatePage(
         bookId: _bookId!,
-        page: _currentPage,
+        // EPUB pages count from 1; the store counts from 0, like PDF and CBZ.
+        page: _currentPage > 0 ? _currentPage - 1 : 0,
+        pageCount: _totalPages,
       );
       if (_currentCfi.isNotEmpty) {
         await prefs.setString('book_${_bookId}_cfi', _currentCfi);
@@ -44,13 +51,11 @@ extension ReaderProviderPersistence on ReaderProvider {
       log('💾 Progress saved: ${(_progress * 100).toStringAsFixed(1)}%');
     } catch (e) {
       log('❌ Save progress error: $e');
-    } finally {
-      _isProgressSaving = false;
-      _notify();
     }
   }
 
   Future<void> saveAndClose() async {
+    _openAttempt++;
     _saveTimer?.cancel();
     _flushStreakResidual();
     _loadTimeoutTimer?.cancel();
@@ -73,6 +78,7 @@ extension ReaderProviderPersistence on ReaderProvider {
     _restoringPosition = false;
     _restoreTargetProgress = 0.0;
     _progress = 0.0;
+    _progressMeasured = false;
     // Back to "nothing read off disk yet", so a provider reused for the next
     // book doesn't hand the viewer the previous book's saved position.
     _initialized = false;

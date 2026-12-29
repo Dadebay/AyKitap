@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/localization/strings/gift_strings.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_logo.dart';
 
 /// [SendGiftSheet]'s top banner — logo, title, subtitle.
 class GiftHero extends StatelessWidget {
@@ -43,9 +44,10 @@ class GiftHero extends StatelessWidget {
                 ),
               ],
             ),
-            child: ClipOval(
-                child:
-                    Image.asset('assets/images/logo.webp', fit: BoxFit.cover)),
+            child: LayoutBuilder(
+                builder: (_, box) => AppLogo(
+                    size: box.biggest.shortestSide,
+                    radius: box.biggest.shortestSide / 2)),
           ),
           const SizedBox(height: 12),
           Row(

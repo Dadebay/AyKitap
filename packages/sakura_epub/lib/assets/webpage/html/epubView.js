@@ -53,7 +53,13 @@ function _fixFullPageSvgImages(contents) {
       if (!svg.querySelector('image')) continue;
       var w = svg.getAttribute('width') || '';
       var h = svg.getAttribute('height') || '';
-      if (w.indexOf('%') === -1 && h.indexOf('%') === -1) continue;
+      // Some FB2-converted books (including covers in the user's offline
+      // shelf) omit width/height attributes and put 100% in style.css on
+      // .cover-svg instead. They need the same sizing fix: epub.js otherwise
+      // caps the SVG as an image and the first page can stay blank.
+      var isCoverSvg = svg.classList.contains('cover-svg') ||
+        (doc.body.classList.contains('cover') && svg.parentElement === doc.body);
+      if (w.indexOf('%') === -1 && h.indexOf('%') === -1 && !isCoverSvg) continue;
 
       // Inline !important outranks the stylesheet rules epub.js's
       // adjustImages() installs, whose max-width/max-height would otherwise
@@ -139,7 +145,61 @@ function _resetPageMetrics() {
   _lastComputedPage = 0;
 }
 
-function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScriptedContent, direction, useCustomSwipe, backgroundColor, foregroundColor, fontSize, clearSelectionOnNav, selectAnnotationRangeParam, customCss, savedLocations, fontFamily, fontBase64, fontMimeType) {
+function reportOpeningStage(stage) {
+  try {
+    window.flutter_inappwebview.callHandler('openingStage', stage);
+  } catch (_) {}
+}
+
+// The book arrives in pieces: one base64 string of a whole illustrated EPUB
+// needed several times the file's size in memory at once, which is what got
+// the WebView renderer killed on small phones.
+var _incomingBook = null;
+var _incomingOffset = 0;
+
+function beginBookData(totalBytes) {
+  _incomingBook = new Uint8Array(totalBytes);
+  _incomingOffset = 0;
+}
+
+function appendBookData(base64Chunk) {
+  var binary = atob(base64Chunk);
+  for (var i = 0; i < binary.length; i++) {
+    _incomingBook[_incomingOffset + i] = binary.charCodeAt(i);
+  }
+  _incomingOffset += binary.length;
+}
+
+function takeBookData() {
+  var bytes = _incomingBook;
+  _incomingBook = null;
+  if (!bytes || _incomingOffset !== bytes.length) {
+    throw new Error('Incomplete book data');
+  }
+  return bytes;
+}
+
+// Shows [cfi], or the first readable section when it cannot be shown: a
+// position saved before the file was replaced, or one unreadable section at
+// the front, must not make the whole book unopenable.
+function displayWithFallback(cfi) {
+  function firstReadable(attempt) {
+    var section = book.spine.get(attempt);
+    if (!section || attempt >= 5) {
+      window.flutter_inappwebview.callHandler('displayError');
+      return undefined;
+    }
+    return rendition.display(section.href).catch(function () {
+      return firstReadable(attempt + 1);
+    });
+  }
+  return rendition.display(cfi || undefined).catch(function (e) {
+    console.error('Opening position unavailable:', e);
+    return firstReadable(0);
+  });
+}
+
+function loadBook(cfi, initialXPath, manager, flow, spread, snap, allowScriptedContent, direction, useCustomSwipe, backgroundColor, foregroundColor, fontSize, clearSelectionOnNav, selectAnnotationRangeParam, customCss, savedLocations, fontFamily, fontBase64, fontMimeType) {
   // A WebView can load another book without reloading this script. Release
   // selection polling from the previous rendition before registering hooks.
   if (window._stopEpubSelectionPolling) window._stopEpubSelectionPolling();
@@ -171,17 +231,10 @@ function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScr
   selectAnnotationRange = selectAnnotationRangeParam !== undefined ? selectAnnotationRangeParam : false;
   var viewportHeight = window.innerHeight;
   document.getElementById('viewer').style.height = viewportHeight;
-  var uint8Array;
-  if (typeof data === 'string') {
-    var binaryString = atob(data);
-    uint8Array = new Uint8Array(binaryString.length);
-    for (var i = 0; i < binaryString.length; i++) {
-      uint8Array[i] = binaryString.charCodeAt(i);
-    }
-  } else {
-    uint8Array = new Uint8Array(data);
-  }
-  book.open(uint8Array).catch(function (e) {
+  reportOpeningStage('opening_archive');
+  book.open(takeBookData()).then(function () {
+    reportOpeningStage('archive_opened');
+  }).catch(function (e) {
     console.error('Error opening book:', e);
     try {
       window.flutter_inappwebview.callHandler('displayError');
@@ -236,9 +289,9 @@ function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScr
     } catch (e) {
       console.error('Error calling initialPositionLoading callback:', e);
     }
-    displayed = rendition.display(cfi)
+    displayed = displayWithFallback(cfi)
   } else {
-    displayed = rendition.display()
+    displayed = displayWithFallback()
   }
 
   // Setup blocking immediately after rendition is created
@@ -247,7 +300,11 @@ function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScr
     setupRenditionBlocking();
   }, 100);
 
+  var everDisplayed = false;
+  var recoveringPage = false;
   rendition.on("displayed", function (renderer) {
+    everDisplayed = true;
+    recoveringPage = false;
     window.flutter_inappwebview.callHandler('displayed');
     // If we were loading initial position, notify that it's complete
     if (initialPositionLoading) {
@@ -1047,6 +1104,14 @@ function loadBook(data, cfi, initialXPath, manager, flow, spread, snap, allowScr
 // forever, since no further relocated event fires until the reader turns a page.
 function sendRelocated(location) {
     var percent = location.start.percentage;
+    // The first relocation may have happened before locations were rebuilt.
+    // Its stored percentage is stale even when we resend it afterward.
+    if (locationsReady && book.locations && book.locations.length()) {
+      var currentPercent = book.locations.percentageFromCfi(location.start.cfi);
+      if (typeof currentPercent === 'number' && isFinite(currentPercent)) {
+        percent = currentPercent;
+      }
+    }
     var pages = pageInfoFor(location.start.cfi, location.end && location.end.cfi);
 
     // Convert CFIs to XPath
@@ -1089,8 +1154,17 @@ function sendRelocated(location) {
     });
   }
 
+  // One unreadable section is not an unreadable book. While opening,
+  // displayWithFallback decides; afterwards go back to the page the reader
+  // was on instead of replacing the whole book with an error screen.
   rendition.on('displayError', function (e) {
-    window.flutter_inappwebview.callHandler('displayError');
+    console.error('Section failed to display:', e);
+    var location = rendition.location;
+    if (!everDisplayed || recoveringPage || !location || !location.start) return;
+    recoveringPage = true;
+    rendition.display(location.start.cfi).catch(function () {
+      window.flutter_inappwebview.callHandler('displayError');
+    });
   })
 
   rendition.on('markClicked', function (cfiRange) {
@@ -1315,6 +1389,10 @@ function sendRelocated(location) {
     if (savedLocations) {
       try {
         book.locations.load(savedLocations);
+        // A formerly misparsed XHTML .html spine can leave a cached [] even
+        // though the book has readable text. Rebuild instead of locking the
+        // progress bar at 0 (or a stale 100%) for every later open.
+        if (!book.locations.length()) throw new Error('Saved EPUB locations are empty');
         afterLocationsReady();
       } catch (e) {
         console.error('Error loading saved locations, regenerating:', e);
@@ -1808,9 +1886,19 @@ function sendRelocated(location) {
   updateTheme(backgroundColor, foregroundColor);
 }
 
-window.addEventListener("flutterInAppWebViewPlatformReady", function (event) {
-  window.flutter_inappwebview.callHandler('readyToLoad');
-});
+// Reader bootstrap must handle a bridge that became ready before this script.
+// Dart also starts from onLoadStop; its guard shares the same one-book load.
+var _readerReadyRequested = false;
+function notifyReaderReady() {
+  var bridge = window.flutter_inappwebview;
+  if (_readerReadyRequested || !bridge || typeof bridge.callHandler !== 'function') return;
+  _readerReadyRequested = true;
+  bridge.callHandler('readyToLoad');
+}
+window.addEventListener('flutterInAppWebViewPlatformReady', notifyReaderReady);
+if (window.flutter_inappwebview && window.flutter_inappwebview._platformReady) {
+  notifyReaderReady();
+}
 
 // Global touch event handlers for iOS compatibility
 // On iOS, touch events in iframes may not fire, so we also listen on the main document
@@ -4391,7 +4479,8 @@ function detectSwipe(el, func) {
     if (swipe_det.multiTouch || (e.touches && e.touches.length > 1)) {
       swipe_det.multiTouch = true;
       swipe_det.blocked = true;
-      e.preventDefault();
+      // Leave the gesture to the WebView's native pinch zoom. The touchend
+      // guard below still prevents either finger from turning a page.
       return;
     }
     // If selection exists, check if it's a swipe

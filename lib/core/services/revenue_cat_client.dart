@@ -1,6 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 import 'package:purchases_ui_flutter/purchases_ui_flutter.dart';
+
+import '../network/api_config.dart';
 
 /// Thrown by [RevenueCatClient.purchasePackage] and
 /// [RevenueCatClient.restorePurchases] for any failure other than the user
@@ -61,6 +65,21 @@ abstract class RevenueCatClient {
   Future<void> presentCustomerCenter();
 }
 
+/// Turkmenistan's DNS answers 127.0.0.1 for every RevenueCat host. A failed
+/// lookup counts as blocked too: our own server relays from anywhere.
+Future<bool> isRevenueCatBlocked({
+  Future<List<InternetAddress>> Function(String host) lookup =
+      InternetAddress.lookup,
+}) async {
+  try {
+    final addresses =
+        await lookup('api.revenuecat.com').timeout(const Duration(seconds: 3));
+    return addresses.any((address) => address.isLoopback);
+  } catch (_) {
+    return true;
+  }
+}
+
 /// The real SDK. Every method here is a straight pass-through plus error
 /// mapping — anything with a decision in it belongs in [RevenueCatService].
 class LiveRevenueCatClient implements RevenueCatClient {
@@ -69,6 +88,11 @@ class LiveRevenueCatClient implements RevenueCatClient {
   @override
   Future<void> configure(String apiKey, {required bool debugLogging}) async {
     await Purchases.setLogLevel(debugLogging ? LogLevel.debug : LogLevel.info);
+    // Must be set before configure.
+    // shortcut: decided once per launch, so toggling a VPN needs a restart.
+    if (await isRevenueCatBlocked()) {
+      await Purchases.setProxyURL(ApiConfig.revenueCatProxyUrl);
+    }
     await Purchases.configure(PurchasesConfiguration(apiKey));
   }
 

@@ -7,9 +7,13 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
 import android.net.Uri
+import android.os.Bundle
 import android.util.Log
 import android.widget.RemoteViews
 import es.antonborri.home_widget.HomeWidgetProvider
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 
 /** Profile-style weekly streak widget. Widget launchers do not run continuous
  * animations, so the flame uses a glow treatment and refreshes with real data. */
@@ -19,6 +23,14 @@ class AykitapStreakWidgetProvider : HomeWidgetProvider() {
     val DAY_LABELS = arrayOf("M", "T", "W", "T", "F", "S", "S")
   }
 
+  /** Text is drawn to bitmaps sized for the widget, so a resize needs a redraw. */
+  override fun onAppWidgetOptionsChanged(
+    context: Context,
+    appWidgetManager: AppWidgetManager,
+    appWidgetId: Int,
+    newOptions: Bundle,
+  ) = onUpdate(context, appWidgetManager, intArrayOf(appWidgetId))
+
   override fun onUpdate(
     context: Context,
     appWidgetManager: AppWidgetManager,
@@ -27,9 +39,18 @@ class AykitapStreakWidgetProvider : HomeWidgetProvider() {
   ) {
     val streak = widgetData.getInt("streak", 0)
     val bestStreak = widgetData.getInt("best_streak", 0)
-    val todayPages = widgetData.getInt("today_pages", 0)
-    val todayWeekday = widgetData.getInt("today_weekday", 1).coerceIn(1, 7)
-    val weekRead = widgetData.getString("week_read", "0000000") ?: "0000000"
+    // The numbers may have been written yesterday or last week: the system
+    // redraws this on its own (updatePeriodMillis), the app may not have run.
+    val now = Calendar.getInstance()
+    val saved = widgetData.getString("streak_date", null)?.let { text ->
+      runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(text) }.getOrNull()
+    }?.let { date -> Calendar.getInstance().apply { time = date } } ?: now
+    val sameDay = dayKey(saved) == dayKey(now)
+    val sameWeek = mondayKey(saved) == mondayKey(now)
+    val todayPages = if (sameDay) widgetData.getInt("today_pages", 0) else 0
+    val todayWeekday = isoWeekday(now)
+    val weekRead =
+      if (sameWeek) widgetData.getString("week_read", null) ?: "0000000" else "0000000"
 
     appWidgetIds.forEach { id ->
       val options = appWidgetManager.getAppWidgetOptions(id)
@@ -84,7 +105,7 @@ class AykitapStreakWidgetProvider : HomeWidgetProvider() {
           Intent.ACTION_VIEW,
           Uri.parse("aykitap://streak"),
           context,
-          MainActivity::class.java,
+          AppActivity::class.java,
         )
         val pending = PendingIntent.getActivity(
           context,
@@ -97,6 +118,16 @@ class AykitapStreakWidgetProvider : HomeWidgetProvider() {
       appWidgetManager.updateAppWidget(id, views)
     }
   }
+
+  /** 1 (Monday) .. 7 (Sunday). */
+  private fun isoWeekday(day: Calendar) = (day.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+
+  private fun dayKey(day: Calendar) =
+    day.get(Calendar.YEAR) * 1000 + day.get(Calendar.DAY_OF_YEAR)
+
+  private fun mondayKey(day: Calendar) = dayKey(
+    (day.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, 1 - isoWeekday(day)) },
+  )
 
   private fun RemoteViews.bindWeek(context: Context, weekRead: String, todayWeekday: Int) {
     val circles = intArrayOf(

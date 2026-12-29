@@ -2,15 +2,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services/cover_image_cache_manager.dart';
+import 'cover_shimmer.dart';
 
 /// A network image with disk+memory caching (via `cached_network_image`) so
 /// the same URL — a book cover, banner, or avatar — isn't re-downloaded
 /// every time its widget rebuilds, scrolls back into view, or the screen
-/// reopens. [placeholder] covers both the loading and error cases since
-/// every call site here shows the same fallback tile for both.
+/// reopens. [placeholder] covers both the loading and error cases, unless
+/// [shimmer] is on: book covers then load behind the shimmering app name.
 class NetworkCoverImage extends StatelessWidget {
   final String url;
   final WidgetBuilder placeholder;
+  final bool shimmer;
   final BoxFit fit;
   final double? width;
   final double? height;
@@ -25,6 +27,7 @@ class NetworkCoverImage extends StatelessWidget {
     super.key,
     required this.url,
     required this.placeholder,
+    this.shimmer = false,
     this.fit = BoxFit.cover,
     this.width,
     this.height,
@@ -85,7 +88,8 @@ class NetworkCoverImage extends StatelessWidget {
           height: height,
           memCacheWidth: cacheWidth,
           memCacheHeight: cacheHeight,
-          placeholder: (context, url) => placeholder(context),
+          placeholder: (context, url) =>
+              shimmer ? const CoverShimmer() : placeholder(context),
           errorWidget: (context, url, error) => placeholder(context),
         );
       },

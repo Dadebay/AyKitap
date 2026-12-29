@@ -1,8 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/layout/phone_safe_canvas.dart';
 import '../../core/localization/app_locale.dart';
+import '../../core/services/app_icon_service.dart';
 import '../../core/services/deep_link_service.dart';
 import '../../core/services/incoming_file_service.dart';
 import '../../core/services/notification_permission_flow.dart';
@@ -66,7 +69,7 @@ class _MainNavScreenState extends State<MainNavScreen>
   // *within* that space) — so the slide-in/out distance stays the true
   // window width on a wide window, not the capped content width.
   List<Widget> _buildPages() => [
-        const PhoneSafeCanvas(child: ProfileScreen()),
+        PhoneSafeCanvas(child: ProfileScreen(isActive: _selectedIndex == 0)),
         PhoneSafeCanvas(
             child:
                 LibraryScreen(initialTabIndex: widget.libraryInitialTabIndex)),
@@ -102,6 +105,10 @@ class _MainNavScreenState extends State<MainNavScreen>
     // a tapped push campaign, which reaches DeepLinkService well before this
     // shell exists and waits there as a pending link until now.
     DeepLinkService.instance.init();
+    // After the splash: iOS announces an icon change with an alert.
+    // shortcut: checked once per launch; an app left open across 1 Dec or
+    // 14 Jan switches on its next start.
+    unawaited(syncAppIcon());
     _scheduleNotificationPrompt();
     _scheduleUpdateCheck();
   }
@@ -175,6 +182,11 @@ class _MainNavScreenState extends State<MainNavScreen>
       _slideDir = _circularDir(_selectedIndex, index, _pages.length);
       _selectedIndex = index;
       _visitedTabs.add(index);
+      // Reconfigure only this cached widget on a tab switch. Its State and
+      // scroll position survive, while didUpdateWidget can refresh the streak
+      // when the already-mounted profile becomes visible again.
+      _pages[0] =
+          PhoneSafeCanvas(child: ProfileScreen(isActive: _selectedIndex == 0));
     });
     _pageCtrl.forward(from: 0);
   }

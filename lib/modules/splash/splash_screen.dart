@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:lottie/lottie.dart';
 import '../../core/navigation/fade_page_route.dart';
@@ -80,11 +80,15 @@ class _SplashScreenState extends State<SplashScreen>
 
   late final Animation<double> _logoScale = CurvedAnimation(
     parent: _entrance,
-    curve: const Interval(0.0, 0.55, curve: Curves.easeOutBack),
+    curve: const Interval(0.0, 0.35, curve: Curves.easeOutBack),
   );
   late final Animation<double> _logoFade = CurvedAnimation(
     parent: _entrance,
-    curve: const Interval(0.0, 0.35, curve: Curves.easeOut),
+    curve: const Interval(0.0, 0.2, curve: Curves.easeOut),
+  );
+  late final Animation<double> _logoDraw = CurvedAnimation(
+    parent: _entrance,
+    curve: const Interval(0.05, 0.95),
   );
   late final Animation<double> _wordmark = CurvedAnimation(
     parent: _entrance,
@@ -133,7 +137,7 @@ class _SplashScreenState extends State<SplashScreen>
     // `duration` only matters for the `forward()` branch below — never read
     // when reduced motion jumps straight to `value = 1`.
     _entrance = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 800));
+        vsync: this, duration: const Duration(milliseconds: 1400));
     if (reduceMotion) {
       // Same convention [StaggerFadeIn] uses: jump straight to the settled
       // frame instead of animating through it.
@@ -267,7 +271,8 @@ class _SplashScreenState extends State<SplashScreen>
                       entrance: _entrance,
                       ambient: _ambient,
                       logoScale: _logoScale,
-                      logoFade: _logoFade),
+                      logoFade: _logoFade,
+                      logoDraw: _logoDraw),
                   const SizedBox(height: 28),
                   SplashWordmark(animation: _wordmark),
                   const SizedBox(height: 14),

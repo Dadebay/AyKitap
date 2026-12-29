@@ -1,5 +1,5 @@
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/layout/window_size_class.dart';
@@ -24,6 +24,7 @@ import '../reader/utils/catalog_book_opener.dart';
 import '../reader/utils/pdf_book_opener.dart';
 import '../reader/views/cbz_reader_screen.dart';
 import '../reader/views/reader_view.dart';
+import '../reader/widgets/reader_entrance.dart';
 import 'widgets/library_book_cover.dart';
 import 'widgets/offline_library_actions.dart';
 import 'widgets/offline_library_empty_state.dart';
@@ -89,8 +90,9 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen> {
             title: book.title,
             bookId: stableBookKey(book.id)));
       case OwnBookFormat.epub:
-        context.push(
-          ChangeNotifierProvider(
+        pushReaderRoute(
+          context,
+          reader: ChangeNotifierProvider(
             create: (_) => ReaderProvider(),
             child: ReaderScreen(
                 bookPath: book.filePath,

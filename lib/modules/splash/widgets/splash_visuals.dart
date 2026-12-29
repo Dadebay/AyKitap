@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/strings/splash_strings.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/app_logo.dart';
 import '../../../core/widgets/snowfall.dart';
 
 const kSplashGradient = [
@@ -20,12 +21,14 @@ class SplashLogo extends StatelessWidget {
       required this.entrance,
       required this.ambient,
       required this.logoScale,
-      required this.logoFade});
+      required this.logoFade,
+      required this.logoDraw});
 
   final Animation<double> entrance;
   final Animation<double> ambient;
   final Animation<double> logoScale;
   final Animation<double> logoFade;
+  final Animation<double> logoDraw;
 
   @override
   Widget build(BuildContext context) {
@@ -63,31 +66,26 @@ class SplashLogo extends StatelessWidget {
                 opacity: logoFade.value.clamp(0.0, 1.0),
                 child: Transform.scale(
                   scale: logoScale.value,
-                  child: kNewYearTheme
-                      // The festive artwork is a cut-out (Santa hat overhangs
-                      // the icon), so it is shown whole — no rounded clip.
-                      ? Image.asset('assets/images/logo_newyear.webp',
-                          width: 150, fit: BoxFit.contain)
-                      : Container(
-                          width: 116,
-                          height: 116,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(28),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFB44BE8)
-                                    .withValues(alpha: 0.4 * logoFade.value),
-                                blurRadius: 40,
-                                spreadRadius: 2,
-                              ),
-                            ],
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      boxShadow: [
+                        // The festive cut-out has no box to cast one from.
+                        if (!kNewYearTheme)
+                          BoxShadow(
+                            color: const Color(0xFFB44BE8)
+                                .withValues(alpha: 0.4 * logoFade.value),
+                            blurRadius: 40,
+                            spreadRadius: 2,
                           ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(28),
-                            child: Image.asset('assets/images/logo.webp',
-                                fit: BoxFit.cover),
-                          ),
-                        ),
+                      ],
+                    ),
+                    child: AnimatedAppLogo(
+                      animation: logoDraw,
+                      size: kNewYearTheme ? 150 : 116,
+                      radius: 28,
+                    ),
+                  ),
                 ),
               ),
             ],

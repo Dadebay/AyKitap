@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:lottie/lottie.dart';
 import '../../../core/localization/strings/reader_strings.dart';
 import '../../../core/services/device_tier.dart';
@@ -21,12 +23,14 @@ class BookOpeningOverlay extends StatefulWidget {
   final Color bgColor;
   final bool loaded;
   final VoidCallback onDone;
+  final VoidCallback? onStalled;
 
   const BookOpeningOverlay({
     super.key,
     required this.bgColor,
     required this.loaded,
     required this.onDone,
+    this.onStalled,
   });
 
   @override
@@ -37,11 +41,13 @@ class _BookOpeningOverlayState extends State<BookOpeningOverlay>
     with SingleTickerProviderStateMixin {
   static const _rampCeiling = 0.92;
   static const _rampDuration = Duration(milliseconds: 3200);
-  static const _finishDuration = Duration(milliseconds: 260);
-  static const _holdAt100 = Duration(milliseconds: 400);
+  static const _finishDuration = Duration(milliseconds: 180);
+  static const _holdAt100 = Duration(milliseconds: 100);
+  static const _stallDuration = Duration(seconds: 20);
 
   late final AnimationController _controller;
   late Animation<double> _percent;
+  Timer? _stallTimer;
   bool _finishing = false;
 
   @override
@@ -52,6 +58,13 @@ class _BookOpeningOverlayState extends State<BookOpeningOverlay>
       CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
     );
     _controller.forward();
+    if (!widget.loaded && widget.onStalled != null) {
+      // 92% is the ramp ceiling, not real download progress. Start the
+      // warning only after it has stayed there for another 20 seconds.
+      _stallTimer = Timer(_rampDuration + _stallDuration, () {
+        if (mounted && !widget.loaded) widget.onStalled?.call();
+      });
+    }
     if (widget.loaded) _finish();
   }
 
@@ -64,6 +77,7 @@ class _BookOpeningOverlayState extends State<BookOpeningOverlay>
   Future<void> _finish() async {
     if (_finishing) return;
     _finishing = true;
+    _stallTimer?.cancel();
     final start = _percent.value;
     _controller
       ..stop()
@@ -79,6 +93,7 @@ class _BookOpeningOverlayState extends State<BookOpeningOverlay>
 
   @override
   void dispose() {
+    _stallTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }

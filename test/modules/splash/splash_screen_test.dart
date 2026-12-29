@@ -1,3 +1,4 @@
+import 'package:aykitap/core/widgets/snowfall.dart';
 import 'package:aykitap/modules/library/offline_library_screen.dart';
 import 'package:aykitap/modules/main_nav/main_nav_screen.dart';
 import 'package:aykitap/modules/onboarding/onboarding_screen.dart';
@@ -11,8 +12,11 @@ void main() {
     });
 
     test('splashFloorFor drops to zero under reduced motion', () {
-      expect(SplashScreen.splashFloorFor(reduceMotion: false),
-          SplashScreen.minSplashDelay);
+      expect(
+          SplashScreen.splashFloorFor(reduceMotion: false),
+          kNewYearTheme
+              ? SplashScreen.sleighDuration
+              : SplashScreen.minSplashDelay);
       expect(SplashScreen.splashFloorFor(reduceMotion: true), Duration.zero);
     });
   });

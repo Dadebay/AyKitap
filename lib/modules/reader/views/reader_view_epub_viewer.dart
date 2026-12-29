@@ -20,6 +20,7 @@ extension _ReaderViewEpubViewer on _ReaderScreenState {
     // fires — that's why the top/bottom bars could never be revealed. Instead
     // we use the touch callbacks sakura_epub forwards out of the page.
     return EpubViewer(
+      key: ValueKey(provider.openAttempt),
       epubController: provider.epubController,
       epubSource: EpubSource.fromFile(File(widget.bookPath)),
       // Opens the WebView directly at the saved position — see
@@ -77,6 +78,8 @@ extension _ReaderViewEpubViewer on _ReaderScreenState {
       selectAnnotationRange: true,
       onEpubLoaded: provider.onEpubLoaded,
       onEpubLoadFailed: provider.onEpubLoadFailed,
+      onOpeningProgress: provider.onOpeningProgress,
+      onRendererGone: provider.onEpubCrashed,
       onChaptersLoaded: provider.onChaptersLoaded,
       onRelocated: provider.onRelocated,
       onTextSelected: provider.onTextSelected,
@@ -84,13 +87,6 @@ extension _ReaderViewEpubViewer on _ReaderScreenState {
       onDeselection: provider.onDeselection,
       onTouchDown: _tapGate.webTouchDown,
       onTouchUp: (x, y) => _onTouchUp(provider, x, y),
-      onPinchScaleEnd: (scale) {
-        if (provider.isLoading || provider.loadFailed) return;
-        final size = (provider.fontSize * scale)
-            .roundToDouble()
-            .clamp(ReaderProvider.minFontSize, ReaderProvider.maxFontSize);
-        if (size != provider.fontSize) provider.setFontSize(size);
-      },
     );
   }
 

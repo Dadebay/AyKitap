@@ -1,10 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/localization/strings/payment_strings.dart';
+import '../../core/localization/strings/api_error_strings.dart';
+import 'open_subscription_screen.dart';
 import '../../core/models/book_detail.dart';
 import '../../core/navigation/app_navigator.dart';
 import '../../core/network/api_exception.dart';
@@ -113,7 +115,12 @@ class _BookPurchaseScreenState extends State<BookPurchaseScreen> {
       ));
       if (!mounted) return;
       setState(() => _processing = false);
-      context.showAppSnackBar(e.message, isError: true);
+      if (e.statusCode == 400 &&
+          e.message == ApiErrorStrings.subscriptionOnlyBook) {
+        await openSubscriptionScreen(context);
+      } else {
+        context.showAppSnackBar(e.message, isError: true);
+      }
       return;
     }
 

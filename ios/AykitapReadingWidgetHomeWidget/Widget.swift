@@ -31,23 +31,37 @@ struct ReadingProvider: TimelineProvider {
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<ReadingEntry>) -> Void) {
-    completion(Timeline(entries: [entry()], policy: .never))
+    // The second entry turns the day over at midnight without the app; asking
+    // again after it keeps that going every following night.
+    let calendar = Calendar.current
+    let midnight = calendar.date(
+      byAdding: .day, value: 1, to: calendar.startOfDay(for: .now))!
+    completion(Timeline(entries: [entry(), entry(at: midnight)], policy: .atEnd))
   }
 
-  private func entry() -> ReadingEntry {
+  private func entry(at date: Date = .now) -> ReadingEntry {
     let defaults = UserDefaults(suiteName: groupId)
     let hasBook = defaults?.object(forKey: "book_id") != nil
-    let week = defaults?.string(forKey: "week_read") ?? "0000000"
+    var calendar = Calendar(identifier: .iso8601)
+    calendar.timeZone = .current
+    let parser = DateFormatter()
+    parser.locale = Locale(identifier: "en_US_POSIX")
+    parser.dateFormat = "yyyy-MM-dd"
+    // Data from before this key existed counts as today's, as it used to.
+    let saved = defaults?.string(forKey: "streak_date").flatMap { parser.date(from: $0) } ?? date
+    let sameDay = calendar.isDate(saved, inSameDayAs: date)
+    let sameWeek = calendar.isDate(saved, equalTo: date, toGranularity: .weekOfYear)
+    let week = sameWeek ? defaults?.string(forKey: "week_read") ?? "0000000" : "0000000"
     return ReadingEntry(
-      date: .now,
+      date: date,
       bookId: hasBook ? defaults?.integer(forKey: "book_id") ?? -1 : -1,
       title: defaults?.string(forKey: "book_title") ?? "Start your reading journey",
       page: (defaults?.integer(forKey: "book_page") ?? 0) + 1,
       total: defaults?.integer(forKey: "book_page_count") ?? 0,
       streak: defaults?.integer(forKey: "streak") ?? 0,
       bestStreak: defaults?.integer(forKey: "best_streak") ?? 0,
-      todayPages: defaults?.integer(forKey: "today_pages") ?? 0,
-      todayWeekday: defaults?.integer(forKey: "today_weekday") ?? 1,
+      todayPages: sameDay ? defaults?.integer(forKey: "today_pages") ?? 0 : 0,
+      todayWeekday: (calendar.component(.weekday, from: date) + 5) % 7 + 1,
       weekRead: Array(week).prefix(7).map { $0 == "1" },
       coverPath: defaults?.string(forKey: "book_cover"))
   }
@@ -98,16 +112,18 @@ struct LastBookWidgetView: View {
     .aykitapBackground()
   }
 
+  private var coverWidth: CGFloat { family == .systemLarge ? 140 : 84 }
+
   @ViewBuilder private var coverView: some View {
     if let cover {
       Image(uiImage: cover).resizable().scaledToFill()
-        .frame(width: family == .systemSmall ? 62 : 84)
-        .frame(maxHeight: .infinity)
+        .frame(width: coverWidth)
+        .frame(maxHeight: coverWidth * 1.6)
         .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
     } else {
       LinearGradient(colors: [.orange, .pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
-        .frame(width: family == .systemSmall ? 62 : 84)
-        .frame(maxHeight: .infinity)
+        .frame(width: coverWidth)
+        .frame(maxHeight: coverWidth * 1.6)
         .overlay(alignment: .bottom) {
           Text("AÝ\nKITAP").gilroy(11, weight: .bold).foregroundStyle(.white).padding(10)
         }
@@ -188,6 +204,8 @@ struct AykitapLastBookWidget: Widget {
       .configurationDisplayName("Aýkitap · Continue Reading")
       .description("Resume your last book from its cover.")
       .supportedFamilies([.systemMedium, .systemLarge])
+      // The views pad themselves; iOS 17's own margins on top shrank the cover.
+      .contentMarginsDisabled()
   }
 }
 
@@ -198,6 +216,8 @@ struct AykitapStreakWidget: Widget {
       .configurationDisplayName("Aýkitap · Reading Streak")
       .description("Your seven-day reading streak and today's pages.")
       .supportedFamilies([.systemMedium, .systemLarge])
+      // The views pad themselves; iOS 17's own margins on top shrank the cover.
+      .contentMarginsDisabled()
   }
 }
 

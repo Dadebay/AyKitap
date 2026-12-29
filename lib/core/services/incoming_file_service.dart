@@ -9,13 +9,14 @@ import '../../modules/reader/provider/reader_provider.dart';
 import '../../modules/reader/utils/pdf_book_opener.dart';
 import '../../modules/reader/views/cbz_reader_screen.dart';
 import '../../modules/reader/views/reader_view.dart';
+import '../../modules/reader/widgets/reader_entrance.dart';
 import '../models/own_book.dart';
 import '../navigation/root_navigator.dart';
 import '../utils/stable_hash.dart';
 import 'analytics_service.dart';
 import 'own_books_store.dart';
 
-/// Bridges the native "Open with" hand-off (MainActivity.kt on Android,
+/// Bridges the native "Open with" hand-off (AppActivity.kt on Android,
 /// SceneDelegate.swift on iOS) into the same import + open flow a file
 /// manually picked in [OwnBooksTab] already goes through: copy into
 /// [OwnBooksStore], then push the matching reader.
@@ -77,16 +78,12 @@ class IncomingFileService {
                     title: book.title,
                     bookId: bookId)));
       case OwnBookFormat.epub:
-        Navigator.push(
+        pushReaderRoute(
           context,
-          MaterialPageRoute(
-            builder: (_) => ChangeNotifierProvider(
-              create: (_) => ReaderProvider(),
-              child: ReaderScreen(
-                  bookPath: book.filePath,
-                  bookId: bookId,
-                  bookTitle: book.title),
-            ),
+          reader: ChangeNotifierProvider(
+            create: (_) => ReaderProvider(),
+            child: ReaderScreen(
+                bookPath: book.filePath, bookId: bookId, bookTitle: book.title),
           ),
         );
     }

@@ -105,7 +105,18 @@ extension _BookOpenFlowActions on BookOpenFlow {
         // empty presigned link), which never passed through that path.
         log('🔍 [BookOpen] bookId=${book.id} download failed | '
             'ApiException: ${e.message} (status=${e.statusCode})');
-        if (context.mounted) context.showAppSnackBar(e.message, isError: true);
+        if (context.mounted &&
+            e.statusCode == 403 &&
+            e.message == ApiErrorStrings.subscriptionOnlyBook) {
+          final choice = await SubscriptionRequiredDialog.show(context,
+              subscriptionOnly: true);
+          if (choice == SubscriptionPromptChoice.subscribe && context.mounted) {
+            await openSubscriptionScreen(context);
+            if (context.mounted) onAccessChanged?.call();
+          }
+        } else if (context.mounted) {
+          context.showAppSnackBar(e.message, isError: true);
+        }
         return;
       }
     }

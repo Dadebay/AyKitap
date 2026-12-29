@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/localization/strings/search_strings.dart';
 import '../../../core/theme/app_colors.dart';
@@ -31,7 +31,7 @@ class SearchErrorState extends StatelessWidget {
                   ConstrainedBox(
                     constraints: BoxConstraints(maxWidth: tablet ? 270 : 210),
                     child: Image.asset(
-                      'assets/images/no_connection_dark_transparent.png',
+                      'assets/images/no_connection_dark_transparent.webp',
                       key: const ValueKey('search-error-3d-image'),
                       fit: BoxFit.contain,
                     ),

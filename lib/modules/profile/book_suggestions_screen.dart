@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../core/layout/adaptive_content_width.dart';
 import '../../core/layout/two_column_layout.dart';
 

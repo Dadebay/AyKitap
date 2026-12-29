@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import '../../core/localization/app_locale.dart';
 import '../../core/localization/strings/language_select_strings.dart';

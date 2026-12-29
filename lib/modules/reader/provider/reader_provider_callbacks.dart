@@ -10,7 +10,6 @@ extension ReaderProviderCallbacks on ReaderProvider {
   int get totalPages => _totalPages;
   double get progress => _progress;
   String get currentCfi => _currentCfi;
-  bool get isAtLastPage => _isAtLastPage;
 
   /// When the book last changed position — see [ReaderTapGate], which uses
   /// it to reject a "tap" that was really the tail of a scroll or page turn.
@@ -123,6 +122,7 @@ extension ReaderProviderCallbacks on ReaderProvider {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('book_${_bookId}_locations', json);
+      await prefs.setInt('book_${_bookId}_locations_version', 2);
     } catch (e) {
       log('❌ Save locations error: $e');
     }
@@ -137,7 +137,10 @@ extension ReaderProviderCallbacks on ReaderProvider {
   void onRelocated(EpubLocation location) {
     if (_disposed) return;
     _lastRelocationAt = DateTime.now();
-    _progress = location.progress;
+    // totalPages is 0 until the book is counted, and progress with it: keep
+    // the last real value rather than showing and saving 0%.
+    _progressMeasured = location.totalPages > 0 || location.progress > 0;
+    if (_progressMeasured) _progress = location.progress;
     _currentCfi = location.startCfi;
     _currentHref = location.href ?? '';
     // Older payloads (and books whose files hold no anchored TOC entries) carry
@@ -145,6 +148,13 @@ extension ReaderProviderCallbacks on ReaderProvider {
     _currentTocHref = location.tocHref ?? _currentHref;
     _currentSpineIndex = location.spineIndex;
     _onPageChanged(location.page, location.totalPages);
+    final bookId = _bookId;
+    if (!_loadFailed && bookId != null && location.startCfi.isNotEmpty) {
+      _streakPing.onPage(location.page,
+          bookKey: bookId,
+          catalogueBookId: _catalogueBookId,
+          locationKey: location.startCfi);
+    }
     _updateProgressSnapshot();
     if (kDebugMode) {
       final title = _progressNotifier.value.currentChapterTitle ?? '—';
@@ -183,7 +193,10 @@ extension ReaderProviderCallbacks on ReaderProvider {
     _restoringPosition = false;
     if (_savedCfi.isEmpty) return;
     final drift = (_progress - _restoreTargetProgress).abs();
-    if (drift <= ReaderProvider._restoreDriftTolerance) return;
+    final inPlace = _progressMeasured
+        ? drift <= ReaderProvider._restoreDriftTolerance
+        : _currentCfi == _savedCfi;
+    if (inPlace) return;
     log('↩️ restore drifted to ${(_progress * 100).toStringAsFixed(2)}% '
         '(saved ${(_restoreTargetProgress * 100).toStringAsFixed(2)}%) — '
         'reasserting saved position');
@@ -216,7 +229,6 @@ extension ReaderProviderCallbacks on ReaderProvider {
       currentHref: _currentHref,
       currentTocHref: _currentTocHref,
       currentChapterTitle: currentChapterTitle,
-      isAtLastPage: _isAtLastPage,
       isBookmarked: isCurrentPageBookmarked,
     );
   }
@@ -228,12 +240,8 @@ extension ReaderProviderCallbacks on ReaderProvider {
     if (total <= 0 || current <= 0) return;
     _currentPage = current;
     _totalPages = total;
-    _isAtLastPage = current >= total;
-    // A page counts as read only once it has stayed on screen for a while —
-    // flicking, scrubbing and jumping (resume position, chapters) count
-    // nothing by themselves. See [ReaderStreakPing.onPage].
-    final bookId = _bookId;
-    if (bookId != null) _streakPing.onPage(current, bookKey: bookId);
+    // Reading statistics use the visible CFI in onRelocated, independently
+    // of these estimated numbers (which can still be zero during counting).
   }
 
   void onTextSelected(EpubTextSelection selection) {

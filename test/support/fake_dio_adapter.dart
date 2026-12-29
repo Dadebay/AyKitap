@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:aykitap/core/network/book_endpoints.dart';
 import 'package:aykitap/core/network/dio_client.dart';
 import 'package:aykitap/core/network/streak_endpoints.dart';
+import 'package:aykitap/core/utils/reading_day.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,7 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// is what makes any DioClient-backed call safe to exercise in a unit test.
 void installFakeSecureStorage() {
   const channel = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
     channel,
     (call) async => null,
   );
@@ -34,7 +36,8 @@ void installFakeSecureStorage() {
 /// `saveAndClose`/`dispose` safe to await from a `testWidgets` test.
 void installFakeScreenBrightness() {
   const channel = MethodChannel('github.com/aaassseee/screen_brightness');
-  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+  TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(
     channel,
     (call) async => switch (call.method) {
       'getSystemScreenBrightness' || 'getApplicationScreenBrightness' => 1.0,
@@ -64,6 +67,9 @@ class FakeDioAdapter implements HttpClientAdapter {
 
   final int statusCode;
   final List<RequestOptions> requests = [];
+  int _readingSeconds = 0;
+  int _readingPages = 0;
+  final _eventIds = <String>{};
 
   /// Installs this adapter on [dio] (default [DioClient.instance]) and
   /// returns it so the caller can assert on [requests] afterwards.
@@ -93,6 +99,31 @@ class FakeDioAdapter implements HttpClientAdapter {
   }
 
   Map<String, dynamic> _responseFor(RequestOptions options) {
+    if (options.path == StreakEndpoints.streakBatch) {
+      final results = <Map<String, dynamic>>[];
+      for (final raw in (options.data as Map)['events'] as List) {
+        final event = raw as Map;
+        final fresh = _eventIds.add(event['event_id'] as String);
+        if (fresh) {
+          _readingSeconds += event['seconds'] as int;
+          _readingPages += event['pages'] as int? ?? 0;
+        }
+        results.add({
+          'event_id': event['event_id'],
+          'status': fresh ? 'accepted' : 'duplicate'
+        });
+      }
+      return {
+        'data': {
+          ..._readingOverview(),
+          'results': results,
+          'days': [_readingDay()],
+          'rewards': []
+        }
+      };
+    }
+    if (options.path == StreakEndpoints.streakMe)
+      return {'data': _readingOverview()};
     if (options.path == StreakEndpoints.streakReport) {
       return {
         'data': {
@@ -131,6 +162,23 @@ class FakeDioAdapter implements HttpClientAdapter {
     }
     return {'data': <String, dynamic>{}};
   }
+
+  Map<String, dynamic> _readingDay() => {
+        'date': readingDayKey(),
+        'seconds': _readingSeconds,
+        'minutes': _readingSeconds ~/ 60,
+        'pages': _readingPages,
+        'goal_met': _readingSeconds >= 900
+      };
+  Map<String, dynamic> _readingOverview() => {
+        'today': _readingDay(),
+        'current_streak': _readingSeconds >= 900 ? 1 : 0,
+        'best_streak': _readingSeconds >= 900 ? 1 : 0,
+        'goal_min_minutes': 15,
+        'week': [],
+        'months': {},
+        'reward_rules': [],
+      };
 
   @override
   void close({bool force = false}) {}

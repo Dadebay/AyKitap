@@ -101,6 +101,8 @@ void main() {
       final adapter = FakeDioAdapter.install();
       final provider = ReaderProvider();
       await provider.initialize(bookId: 4, bookTitle: 'Test');
+      provider.onRelocated(_location(
+          progress: 0.1, cfi: 'epubcfi(/6/2)', page: 1, totalPages: 20));
 
       // Let real elapsed time accrue on the streak stopwatch so the flush
       // below has a non-zero residual to actually send.
@@ -119,7 +121,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       final streakRequests =
-          adapter.requests.where((r) => r.path == StreakEndpoints.streakReport);
+          adapter.requests.where((r) => r.path == StreakEndpoints.streakBatch);
       expect(streakRequests.length, 1);
     });
   });
@@ -137,7 +139,6 @@ void main() {
       expect(provider.totalPages, 20);
       expect(provider.progress, 0.5);
       expect(provider.currentCfi, 'epubcfi(/6/4)');
-      expect(provider.isAtLastPage, isFalse);
 
       await provider.saveAndClose();
       provider.dispose();

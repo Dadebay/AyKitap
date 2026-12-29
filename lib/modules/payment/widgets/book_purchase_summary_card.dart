@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../../core/models/book_detail.dart';
 import '../../../core/network/api_config.dart';
@@ -27,7 +27,7 @@ class BookPurchaseSummaryCard extends StatelessWidget {
               child: image != null && image.isNotEmpty
                   ? NetworkCoverImage(
                       url: ApiConfig.resolveImageUrl(image),
-                      placeholder: (_) => const _CoverPlaceholder())
+                      shimmer: true, placeholder: (_) => const _CoverPlaceholder())
                   : const _CoverPlaceholder(),
             ),
           ),

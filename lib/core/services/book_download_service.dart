@@ -67,6 +67,19 @@ class BookDownloadService extends ChangeNotifier {
   /// cancellation unwinds.
   void cancel(int bookId) => _cancelTokens[bookId]?.cancel();
 
+  /// Waits until a cancelled download stops writing before its files are
+  /// removed from the device.
+  Future<void> cancelAndWait(int bookId) async {
+    final pending = _inFlight[bookId];
+    if (pending == null) return;
+    cancel(bookId);
+    try {
+      await pending;
+    } catch (_) {
+      // The reader/download UI handles the download's own error.
+    }
+  }
+
   // notifyListeners is @protected — book_download_service_impl.dart's
   // methods live in an extension, not a subclass, so they call this thin
   // wrapper instead of notifyListeners directly.
@@ -88,7 +101,10 @@ class BookDownloadService extends ChangeNotifier {
   }) {
     final existing = _inFlight[bookId];
     if (existing != null) return existing;
-    final future = _ensureDownloaded(bookId: bookId, file: file);
+    final cancelToken = CancelToken();
+    _cancelTokens[bookId] = cancelToken;
+    final future =
+        _ensureDownloaded(bookId: bookId, file: file, cancelToken: cancelToken);
     _inFlight[bookId] = future;
     return future;
   }

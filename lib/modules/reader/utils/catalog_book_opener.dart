@@ -1,7 +1,7 @@
 import 'dart:developer';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/services/analytics_service.dart';
@@ -10,6 +10,10 @@ import '../views/cbz_reader_screen.dart';
 import '../views/reader_view.dart';
 import '../widgets/reader_entrance.dart';
 import 'pdf_book_opener.dart';
+
+/// The catalogue book whose reader is on screen, if any, so a home-screen
+/// widget tap returns to it instead of stacking a second copy on top.
+int? openReaderBookId;
 
 /// Pushes whichever reader handles [format] for an already-downloaded
 /// catalogue book.
@@ -46,9 +50,10 @@ void openCatalogBookFile(
   log('🔍 [BookOpen] openCatalogBookFile bookId=$bookId format=$format '
       'exists=${file.existsSync()} '
       'sizeBytes=${file.existsSync() ? file.lengthSync() : -1}');
+  final Future<Object?> closed;
   switch (format) {
     case 'pdf':
-      openPdfBook(
+      closed = openPdfBook(
         context,
         filePath: path,
         title: title,
@@ -58,7 +63,7 @@ void openCatalogBookFile(
         heroTag: heroTag,
       );
     case 'cbz':
-      pushReaderRoute(
+      closed = pushReaderRoute(
         context,
         coverUrl: coverUrl,
         heroTag: heroTag,
@@ -70,7 +75,7 @@ void openCatalogBookFile(
         ),
       );
     default:
-      pushReaderRoute(
+      closed = pushReaderRoute(
         context,
         coverUrl: coverUrl,
         heroTag: heroTag,
@@ -87,4 +92,8 @@ void openCatalogBookFile(
         ),
       );
   }
+  openReaderBookId = bookId;
+  closed.whenComplete(() {
+    if (openReaderBookId == bookId) openReaderBookId = null;
+  });
 }

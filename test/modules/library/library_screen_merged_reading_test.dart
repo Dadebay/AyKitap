@@ -3,13 +3,19 @@ import 'package:aykitap/modules/library/library_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Reading owns downloaded offline access without a separate tab', () {
-    expect(LibraryScreen.tabCount, 5);
-    expect(LibraryScreen.tabLabels, contains(LibraryStrings.tabReading));
-    expect(
-        LibraryScreen.tabLabels, isNot(contains(LibraryStrings.tabDownloaded)));
+  test('Downloaded has a separate shelf next to Reading', () {
+    expect(LibraryScreen.tabCount, 6);
+    expect(LibraryScreen.tabLabels, [
+      LibraryStrings.tabReading,
+      LibraryStrings.tabDownloaded,
+      LibraryStrings.tabFinished,
+      LibraryStrings.tabPurchased,
+      LibraryStrings.tabFavorites,
+      LibraryStrings.tabOwnBooks,
+    ]);
     expect(LibraryScreen.readingOpensLocalFilesWhenOffline, isTrue);
     expect(const LibraryScreen().initialTabIndex, 0);
-    expect(() => LibraryScreen(initialTabIndex: 5), throwsAssertionError);
+    expect(const LibraryScreen(initialTabIndex: 1).initialTabIndex, 1);
+    expect(() => LibraryScreen(initialTabIndex: 6), throwsAssertionError);
   });
 }
