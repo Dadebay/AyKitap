@@ -109,7 +109,7 @@ class _MainNavScreenState extends State<MainNavScreen>
     DeepLinkService.instance.init();
     // After the splash: iOS announces an icon change with an alert.
     // shortcut: checked once per launch; an app left open across 1 Dec or
-    // 8 Jan switches on its next start.
+    // 16 Jan switches on its next start.
     unawaited(syncAppIcon());
     _scheduleStartupPrompts();
   }
