@@ -64,6 +64,12 @@ class BuddyBrain {
   /// Has a closed book under its arm.
   bool carrying = false;
 
+  /// From `BuddyCare`: 0 fine, 1 hungry, 2 sad, 3 dirty.
+  int neglect = 0;
+
+  /// How many of the [BuddyOutfit]s it wears.
+  int outfits = 0;
+
   /// Seconds since the screen was last touched.
   double untouched = 0;
 
@@ -368,7 +374,7 @@ class BuddyBrain {
 
   void _walk() {
     _to = _groundSpot();
-    _speed = _between(28, 70);
+    _speed = _between(28, 70) / (1 + neglect * 0.3); // drags its feet
     facingRight = _to.dx >= feet.dx;
     mood = BuddyMood.walk;
   }

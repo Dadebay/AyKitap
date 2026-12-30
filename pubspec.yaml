@@ -101,6 +101,7 @@ dependencies:
   firebase_messaging: ^16.0.2
   onesignal_flutter: ^5.6.8
   flutter_local_notifications: ^19.0.0
+  timezone: ^0.10.0 # what flutter_local_notifications schedules with
   screen_brightness: ^2.1.11
   home_widget: ^0.9.3
   purchases_flutter: ^10.9.1

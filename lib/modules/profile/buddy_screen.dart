@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/layout/adaptive_content_width.dart';
 import '../../core/localization/strings/buddy_strings.dart';
+import '../../core/services/buddy_care.dart';
+import '../../core/services/daily_reading_goal_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/app_back_button.dart';
 import '../../core/widgets/app_buddy.dart';
+import '../../core/widgets/buddy_painter.dart';
 import '../../core/widgets/buddy_picker.dart';
 import 'widgets/settings_tiles.dart';
 
@@ -32,7 +35,8 @@ class BuddyScreen extends StatelessWidget {
         top: false,
         child: AdaptiveContentWidth(
           child: ListenableBuilder(
-            listenable: Listenable.merge([buddyEnabled, buddyKind]),
+            listenable:
+                Listenable.merge([buddyEnabled, buddyKind, BuddyCare.instance]),
             builder: (context, _) => ListView(
               padding: const EdgeInsets.all(20),
               children: [
@@ -59,6 +63,24 @@ class BuddyScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 BuddyPicker(
                     columns: MediaQuery.sizeOf(context).width >= 700 ? 3 : 2),
+                const SizedBox(height: 24),
+                Text(BuddyStrings.outfits,
+                    style: TextStyle(
+                        color: AppColors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(
+                    BuddyStrings.careHelp(
+                        DailyReadingGoalService.targetSeconds ~/ 60),
+                    style: TextStyle(
+                        color: AppColors.grey2, fontSize: 13.5, height: 1.5)),
+                const SizedBox(height: 14),
+                SettingsGroup(children: [
+                  for (final outfit in BuddyOutfit.values)
+                    _outfit(outfit,
+                        earned: outfit.index < BuddyCare.instance.outfits),
+                ]),
               ],
             ),
           ),
@@ -66,4 +88,16 @@ class BuddyScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _outfit(BuddyOutfit outfit, {required bool earned}) => ListTile(
+        leading: Icon(earned ? Icons.check_circle : Icons.lock_outline,
+            color: earned ? AppColors.primary : AppColors.grey2),
+        title: Text(BuddyStrings.outfit(outfit),
+            style: TextStyle(
+                color: earned ? AppColors.white : AppColors.grey2,
+                fontSize: 15,
+                fontWeight: FontWeight.w600)),
+        trailing: Text(BuddyStrings.days(BuddyCare.outfitDays[outfit.index]),
+            style: TextStyle(color: AppColors.grey2, fontSize: 13.5)),
+      );
 }

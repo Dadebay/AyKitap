@@ -14,6 +14,7 @@ class AppPrefs {
   static const _kBuddyPromptSeen = 'buddy_prompt_seen';
   static const _kBuddyBookDay = 'buddy_book_day';
   static const _kBuddyMemory = 'buddy_memory_v1';
+  static const _kBuddyCare = 'buddy_care_v1';
 
   static Future<bool> isOnboardingSeen() async {
     final prefs = await SharedPreferences.getInstance();
@@ -109,5 +110,16 @@ class AppPrefs {
   static Future<void> setBuddyMemory(String json) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kBuddyMemory, json);
+  }
+
+  /// JSON owned by `BuddyCare`.
+  static Future<String?> getBuddyCare() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_kBuddyCare);
+  }
+
+  static Future<void> setBuddyCare(String json) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kBuddyCare, json);
   }
 }

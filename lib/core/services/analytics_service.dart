@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../firebase_options.dart';
+import 'auth_session.dart';
 
 /// Firebase Analytics wrapper — same singleton pattern as [AppTheme] and
 /// [AppLocale].
@@ -54,6 +55,7 @@ class AnalyticsService {
       final analytics = FirebaseAnalytics.instance;
       _analytics = analytics;
       _observerProxy.attach(FirebaseAnalyticsObserver(analytics: analytics));
+      await setUser(await AuthSession.getUserId());
     } catch (error, stack) {
       // A dead analytics pipeline must never keep the app from booting.
       debugPrint('AnalyticsService.init failed: $error\n$stack');
@@ -130,6 +132,12 @@ class AnalyticsService {
   }) async {
     await _analytics?.logPurchase(
         currency: currency, value: value, parameters: {'book_id': bookId});
+  }
+
+  /// Ties every event to one account across phones. Only the backend's own
+  /// number for it, never a name or phone; null once signed out.
+  Future<void> setUser(int? userId) async {
+    await _analytics?.setUserId(id: userId == null ? null : 'user_$userId');
   }
 
   Future<void> logLogin({String loginMethod = 'phone'}) async =>

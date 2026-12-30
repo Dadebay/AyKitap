@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
 
 import 'deep_link_service.dart';
 
@@ -21,11 +22,15 @@ class LocalNotificationsService {
     importance: Importance.max,
   );
 
-  bool _initialized = false;
+  Future<void>? _started;
   int _notificationIdCounter = 0;
 
-  Future<void> init() async {
-    if (_initialized) return;
+  /// Out of [_notificationIdCounter]'s way.
+  static const _reminderId = 1 << 20;
+
+  Future<void> init() => _started ??= _start();
+
+  Future<void> _start() async {
     _plugin = FlutterLocalNotificationsPlugin();
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     // All three deliberately false: this plugin initialises at boot, and
@@ -45,7 +50,6 @@ class LocalNotificationsService {
         .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin>()
         ?.createNotificationChannel(_androidChannel);
-    _initialized = true;
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
       handlePayload(launch?.notificationResponse?.payload);
@@ -62,8 +66,37 @@ class LocalNotificationsService {
     } on FormatException {/* Old or external local-notification payload. */}
   }
 
+  /// Shows [title] once at [at], even offline; replaces the previous one.
+  Future<void> scheduleReminder(DateTime at, String title, String body) async {
+    await init();
+    await _plugin.zonedSchedule(
+      _reminderId,
+      title,
+      body,
+      tz.TZDateTime.from(at, tz.UTC),
+      _details,
+      // Exact alarms need a permission of their own; an hour late is fine.
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
+
+  Future<void> cancelReminder() async {
+    await init();
+    await _plugin.cancel(_reminderId);
+  }
+
   Future<void> showNotification(
       String? title, String? body, String? payload) async {
+    await _plugin.show(
+      _notificationIdCounter++,
+      title,
+      body,
+      _details,
+      payload: payload,
+    );
+  }
+
+  NotificationDetails get _details {
     final androidDetails = AndroidNotificationDetails(
       _androidChannel.id,
       _androidChannel.name,
@@ -72,12 +105,6 @@ class LocalNotificationsService {
       priority: Priority.high,
     );
     const iosDetails = DarwinNotificationDetails();
-    await _plugin.show(
-      _notificationIdCounter++,
-      title,
-      body,
-      NotificationDetails(android: androidDetails, iOS: iosDetails),
-      payload: payload,
-    );
+    return NotificationDetails(android: androidDetails, iOS: iosDetails);
   }
 }

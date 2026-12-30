@@ -51,7 +51,8 @@ Future<void> completeBackendLogin(
   await AuthSession.saveToken(result.accessToken, phone: phone);
   await AuthSession.saveLoginMethod(loginMethod);
   await AuthSession.saveUserId(result.user.id);
-  unawaited(AnalyticsService.instance.logLogin(loginMethod: loginMethod));
+  unawaited(AnalyticsService.instance.setUser(result.user.id).then(
+      (_) => AnalyticsService.instance.logLogin(loginMethod: loginMethod)));
   // Boot-time token fetch in FirebaseMessagingService.init() ran before this
   // login existed, so its own sync was a no-op — push it now instead of
   // waiting for the next onTokenRefresh event.

@@ -12,8 +12,10 @@ import '../navigation/app_navigator.dart';
 import '../network/api_config.dart';
 import '../services/app_prefs.dart';
 import '../services/buddy_book_service.dart';
+import '../services/buddy_care.dart';
 import '../services/buddy_memory.dart';
 import '../services/favorites_sync_service.dart';
+import '../services/local_notifications_service.dart';
 import '../services/device_tier.dart';
 import 'buddy_brain.dart';
 import 'buddy_furniture.dart';
@@ -43,6 +45,31 @@ Future<void> loadBuddy() async {
   buddyKind.value = BuddyKind.values.asNameMap()[kind] ?? BuddyKind.pompom;
 }
 
+/// When someone who was last here at [seen] is told that the buddy misses
+/// them: the fourth evening.
+@visibleForTesting
+DateTime buddyReminderTime(DateTime seen) =>
+    DateTime(seen.year, seen.month, seen.day + 4, 19);
+
+/// Starts the wait over. Every visit does, so only a reader who stays away
+/// gets to see it.
+Future<void> _remindLater() async {
+  try {
+    if (buddyEnabled.value &&
+        DeviceTier.canShowBuddy &&
+        await AppPrefs.isNotificationsEnabled()) {
+      await LocalNotificationsService.instance.scheduleReminder(
+          buddyReminderTime(DateTime.now()),
+          BuddyStrings.reminderTitle(buddyKind.value),
+          BuddyStrings.reminderBody);
+    } else {
+      await LocalNotificationsService.instance.cancelReminder();
+    }
+  } catch (error) {
+    debugPrint('Buddy reminder not set: $error');
+  }
+}
+
 /// A fluffy little creature in the logo's colours that wanders over the main
 /// tabs. Only its own body takes touches; everything around it stays usable.
 class AppBuddy extends StatefulWidget {
@@ -69,6 +96,8 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
   double _lineUntil = 0;
 
   final _memory = BuddyMemory.instance;
+  final _care = BuddyCare.instance;
+  bool _careKnown = false;
   BuddyPick? _pick; // the recommendation card, while it is up
   int? _bookDay; // the day it was last recommended
   bool _bookDayLoaded = false;
@@ -82,7 +111,8 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
     buddyKind.addListener(_sync);
     _brain.onEvent = _onEvent;
     FavoritesSyncService.instance.addListener(_likesChanged);
-    loadBuddy();
+    _care.addListener(_onCare);
+    loadBuddy().then((_) => _remindLater());
     AppPrefs.getBuddyBookDay().then((day) {
       _bookDay = day;
       _bookDayLoaded = true;
@@ -91,6 +121,23 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
   }
 
   void _likesChanged() => _memory.refresh(likesChanged: true);
+
+  void _onCare() {
+    final neglect = _care.neglect;
+    final outfits = _care.outfits;
+    final better = neglect < _brain.neglect;
+    final dressed = outfits > _brain.outfits;
+    final worse = neglect > _brain.neglect;
+    _brain
+      ..neglect = neglect
+      ..outfits = outfits;
+    final first = !_careKnown;
+    _careKnown = true;
+    if (first ? neglect == 0 : !better && !dressed && !worse) return;
+    if (worse) return _say(BuddyStrings.needs(neglect));
+    _brain.poke();
+    _say(dressed ? BuddyStrings.newOutfit : BuddyStrings.healed(neglect));
+  }
 
   void _onPointer(PointerEvent event) => _brain.stir();
 
@@ -102,6 +149,10 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _inFront = state == AppLifecycleState.resumed;
+    if (_inFront) {
+      _care.refresh(); // perhaps a new day
+      _remindLater();
+    }
     _schedule();
   }
 
@@ -110,10 +161,16 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
     super.didChangeDependencies();
     _schedule();
     // Also on the way back from a page where the name or a book changed.
-    if (_shown && TickerMode.valuesOf(context).enabled) _memory.refresh();
+    if (_shown && TickerMode.valuesOf(context).enabled) {
+      _memory.refresh();
+      _care.refresh();
+    }
   }
 
-  void _sync() => setState(_schedule);
+  void _sync() {
+    setState(_schedule);
+    _remindLater();
+  }
 
   /// Keeps the frames coming while it can be seen, only as fast as what it is
   /// doing needs. TickerMode is off while another page covers this one.
@@ -189,6 +246,7 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
       return _showBook();
     }
     _tapShowsBook = true;
+    if (_brain.neglect > 0) return _say(BuddyStrings.needs(_brain.neglect));
     _brain.poke();
     _schedule();
     final random = math.Random();
@@ -226,6 +284,7 @@ class _AppBuddyState extends State<AppBuddy> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _care.removeListener(_onCare);
     buddyEnabled.removeListener(_sync);
     buddyKind.removeListener(_sync);
     FavoritesSyncService.instance.removeListener(_likesChanged);

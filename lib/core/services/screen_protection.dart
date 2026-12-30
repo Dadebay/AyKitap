@@ -54,7 +54,8 @@ class SubscriptionOnlyBooks {
 }
 
 /// Blocks screenshots, screen recording and the app-switcher preview while a
-/// subscription-only book is open, using the `no_screenshot` package:
+/// subscription-only book is being read (its detail page stays free to share),
+/// using the `no_screenshot` package:
 /// Android sets `FLAG_SECURE`; iOS renders the window inside a secure layer,
 /// so a screenshot or recording comes out black (iOS has no real "forbid").
 /// A screenshot attempt additionally shows a short notice.
@@ -82,20 +83,12 @@ class ScreenProtection {
 
   /// Turns protection on if [bookId] is subscription-only. Returns whether
   /// this call took a hold — pass that to [release] when the reader closes.
-  ///
-  /// [force] skips the stored lookup — for a screen that has just loaded the
-  /// book and already knows it is subscription-only.
-  static Future<bool> acquireFor(int bookId, {bool force = false}) async {
-    bool subscriptionOnly;
-    if (force) {
-      subscriptionOnly = true;
-    } else {
-      // Never seen this book (opened from a shelf without its detail page,
-      // or downloaded before the flag was tracked): ask the server once.
-      // Offline, or an imported file with no catalogue entry, stays "no".
-      subscriptionOnly =
-          (await SubscriptionOnlyBooks.flagOf(bookId)) ?? await _lookUp(bookId);
-    }
+  static Future<bool> acquireFor(int bookId) async {
+    // Never seen this book (opened from a shelf without its detail page,
+    // or downloaded before the flag was tracked): ask the server once.
+    // Offline, or an imported file with no catalogue entry, stays "no".
+    final subscriptionOnly =
+        (await SubscriptionOnlyBooks.flagOf(bookId)) ?? await _lookUp(bookId);
     debugPrint('🔒 ScreenProtection: book $bookId subscriptionOnly='
         '$subscriptionOnly -> ${subscriptionOnly ? 'ON' : 'off (normal book)'}');
     if (!subscriptionOnly) return false;

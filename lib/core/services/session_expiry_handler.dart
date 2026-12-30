@@ -8,6 +8,7 @@ import '../widgets/app_snackbar.dart';
 import 'account_service.dart';
 import 'auth_session.dart';
 import 'book_access_service.dart';
+import 'analytics_service.dart';
 import 'onesignal_service.dart';
 import 'purchase_mode_service.dart';
 import 'streak_service.dart';
@@ -79,6 +80,7 @@ class SessionExpiryHandler {
       // ...and the engagement provider's identity and tags, so campaigns
       // segmented on this account stop reaching the device.
       await OneSignalService.instance.logout();
+      await AnalyticsService.instance.setUser(null);
       // The config belongs to the signed-out account. A 401 refresh would
       // leave its previous Android purchase mode cached.
       PurchaseModeService.instance.clearForSignedOutUser();

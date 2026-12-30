@@ -9,6 +9,9 @@ import 'snowfall.dart';
 /// Names are saved in preferences: rename one and its owners get the default.
 enum BuddyKind { pompom, cat, owl, bunny, lamb, book }
 
+/// Earned by reading, in this order; see `BuddyCare.outfitDays`.
+enum BuddyOutfit { scarf, cape, medal, crown }
+
 const _navy = Color(0xFF0D1B4A);
 const _yellow = Color(0xFFFFD07A);
 const _peach = Color(0xFFFFB077);
@@ -59,6 +62,9 @@ class BuddyPainter extends CustomPainter {
   bool get _reading => brain.mood == BuddyMood.read;
   bool get _sulking => brain.mood == BuddyMood.sulk;
   bool get _dizzy => brain.isDizzy;
+  bool get _sad =>
+      brain.neglect > 0 && !_happy && !_asleep && !_sulking && !_dizzy;
+  bool _wears(BuddyOutfit outfit) => outfit.index < brain.outfits;
   bool get _aloft =>
       brain.mood == BuddyMood.held || brain.mood == BuddyMood.fly;
 
@@ -103,6 +109,18 @@ class BuddyPainter extends CustomPainter {
       canvas.rotate(0.1 + math.sin(_t * 5) * 0.05);
     }
 
+    // The dirt has to stick to the buddy, not to the page behind it.
+    final dirty = brain.neglect >= 3;
+    if (dirty) canvas.saveLayer(null, Paint());
+    final (neckY, neckWidth) = switch (kind) {
+      BuddyKind.pompom => (-17.0, 25.0),
+      BuddyKind.cat => (-28.0, 20.0),
+      BuddyKind.owl => (-25.0, 26.0),
+      BuddyKind.bunny => (-28.0, 19.0),
+      BuddyKind.lamb => (-17.0, 21.0),
+      BuddyKind.book => (-33.0, 27.0),
+    };
+    if (_wears(BuddyOutfit.cape)) _cape(canvas, neckY, neckWidth);
     final hatY = switch (kind) {
       BuddyKind.pompom => _pompom(canvas),
       BuddyKind.cat => _cat(canvas),
@@ -111,13 +129,27 @@ class BuddyPainter extends CustomPainter {
       BuddyKind.lamb => _lamb(canvas),
       BuddyKind.book => _book(canvas),
     };
-    if (kNewYearTheme) _hat(canvas, hatY);
+    if (_wears(BuddyOutfit.scarf)) _scarf(canvas, neckY, neckWidth);
+    if (_wears(BuddyOutfit.medal)) _medal(canvas, neckY);
+    if (dirty) {
+      _dirt(canvas, hatY);
+      canvas.restore();
+    }
+    if (_wears(BuddyOutfit.crown)) {
+      _crown(canvas, hatY);
+    } else if (kNewYearTheme) {
+      _hat(canvas, hatY);
+    }
     if (_reading) _openBook(canvas);
     if (brain.carrying && !_reading) _closedBook(canvas);
     if (_dizzy) _stars(canvas, hatY);
     if (_sulking) _steam(canvas, hatY);
+    if (dirty) _flies(canvas, hatY);
     canvas.restore();
 
+    if (_sad && !_aloft && _t % 7 < 3.5) {
+      _bookThought(canvas, Offset(size.width - 12, 14));
+    }
     if (_asleep) {
       _zzz(canvas, Offset(size.width * 0.74, size.height * 0.36));
     }
@@ -423,6 +455,24 @@ class BuddyPainter extends CustomPainter {
               ..strokeWidth = 3.4
               ..strokeCap = StrokeCap.round);
       }
+      if (_sad && brain.neglect >= 2) {
+        // Brows raised in the middle, and a tear now and then.
+        canvas.drawLine(
+            eye + Offset(s * r * 1.1, -r * 0.95),
+            eye + Offset(-s * r * 0.5, -r * 1.6),
+            Paint()
+              ..color = _navy
+              ..strokeWidth = 2.6
+              ..strokeCap = StrokeCap.round);
+        final fall = (_t * 0.5 + (s + 1) * 0.25) % 1;
+        canvas.drawOval(
+            Rect.fromCenter(
+                center: eye + Offset(s * r * 0.6, r + fall * 13),
+                width: 4,
+                height: 5.6),
+            Paint()
+              ..color = const Color(0xFF4DB5FF).withValues(alpha: 1 - fall));
+      }
       if (blush) {
         canvas.drawOval(
             Rect.fromCenter(
@@ -490,7 +540,7 @@ class BuddyPainter extends CustomPainter {
           Paint()..color = _navy);
       return;
     }
-    if (_sulking) {
+    if (_sulking || _sad) {
       canvas.drawArc(
           Rect.fromCenter(center: Offset(1, y + 3), width: 10, height: 8),
           math.pi + 0.3,
@@ -540,6 +590,119 @@ class BuddyPainter extends CustomPainter {
         white);
     canvas.drawCircle(const Offset(-20, -9), 4.2, white);
     canvas.restore();
+  }
+
+  void _cape(Canvas canvas, double y, double w) {
+    final sway = math.sin(_t * 2.2) * 3;
+    canvas.drawPath(
+        Path()
+          ..moveTo(-w, y - 3)
+          ..quadraticBezierTo(-w - 20, y + 10, -w - 15 + sway, -2)
+          ..lineTo(w + 15 + sway, -2)
+          ..quadraticBezierTo(w + 20, y + 10, w, y - 3)
+          ..close(),
+        Paint()..color = const Color(0xFF2F6BFF));
+  }
+
+  void _scarf(Canvas canvas, double y, double w) {
+    final red = Paint()..color = const Color(0xFFE53950);
+    canvas.drawPath(
+        Path()
+          ..moveTo(-w, y - 4)
+          ..quadraticBezierTo(0, y + 5, w, y - 4)
+          ..lineTo(w, y + 3)
+          ..quadraticBezierTo(0, y + 13, -w, y + 3)
+          ..close(),
+        red);
+    canvas.save();
+    canvas.translate(-w * 0.55, y + 3);
+    canvas.rotate(0.12 + math.sin(_t * 2.6) * 0.08);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-4.5, 0, 9, 17), const Radius.circular(2.5)),
+        red);
+    canvas.drawRect(
+        const Rect.fromLTWH(-4.5, 10, 9, 3), Paint()..color = Colors.white);
+    canvas.restore();
+  }
+
+  void _medal(Canvas canvas, double y) {
+    final center = Offset(6, y + 13);
+    canvas.drawCircle(center, 6, Paint()..color = const Color(0xFFD98A00));
+    canvas.drawCircle(center, 4.6, Paint()..color = const Color(0xFFFFCB3D));
+    canvas.drawCircle(center + const Offset(-1.4, -1.4), 1.3,
+        Paint()..color = const Color(0xCCFFFFFF));
+  }
+
+  void _crown(Canvas canvas, double y) {
+    canvas.drawPath(
+        Path()
+          ..moveTo(-14, y + 3)
+          ..lineTo(-16, y - 12)
+          ..lineTo(-7, y - 5)
+          ..lineTo(0, y - 16)
+          ..lineTo(7, y - 5)
+          ..lineTo(16, y - 12)
+          ..lineTo(14, y + 3)
+          ..close(),
+        Paint()..color = const Color(0xFFFFC21F));
+    canvas.drawRect(Rect.fromLTRB(-14, y, 14, y + 3),
+        Paint()..color = const Color(0xFFD98A00));
+    for (final (x, color) in const [
+      (-8.0, _pink),
+      (0.0, _purple),
+      (8.0, _pink)
+    ]) {
+      canvas.drawCircle(Offset(x, y - 2.5), 2, Paint()..color = color);
+    }
+  }
+
+  /// Dulls everything drawn so far and splashes mud on it, eyes left clear.
+  void _dirt(Canvas canvas, double headY) {
+    canvas.drawRect(
+        const Rect.fromLTRB(-70, -120, 70, 10),
+        Paint()
+          ..color = const Color(0x52584632)
+          ..blendMode = BlendMode.srcATop);
+    final mud = Paint()
+      ..color = const Color(0xB3503A22)
+      ..blendMode = BlendMode.srcATop;
+    for (final (x, up, r) in const [
+      (-17.0, 0.93, 6.0),
+      (9.0, 0.97, 4.5),
+      (-24.0, 0.34, 7.5),
+      (21.0, 0.42, 6.0),
+      (10.0, 0.14, 8.0),
+      (-9.0, 0.17, 5.0),
+      (27.0, 0.72, 4.0),
+    ]) {
+      final at = Offset(x, headY * up);
+      canvas.drawOval(
+          Rect.fromCenter(center: at, width: r * 2.3, height: r * 1.7), mud);
+      canvas.drawCircle(at + Offset(r * 1.4, r * 0.9), r * 0.35, mud);
+    }
+  }
+
+  void _flies(Canvas canvas, double headY) {
+    for (var i = 0; i < 3; i++) {
+      final a = _t * (2.4 + i * 0.5) + i * 2.1;
+      final at = Offset(math.cos(a) * 33,
+          headY + 4 + math.sin(a * 1.7) * 11 + math.sin(_t * 23 + i));
+      final wing = Paint()..color = const Color(0xB3FFFFFF);
+      canvas.drawCircle(at + const Offset(-1.6, -1.6), 1.7, wing);
+      canvas.drawCircle(at + const Offset(1.6, -1.6), 1.7, wing);
+      canvas.drawCircle(at, 1.7, Paint()..color = _navy);
+    }
+  }
+
+  /// What it is hungry for.
+  void _bookThought(Canvas canvas, Offset at) {
+    final white = Paint()..color = Colors.white;
+    canvas.drawCircle(at, 11, white);
+    canvas.drawCircle(at + const Offset(-9, 11), 2.6, white);
+    canvas.drawCircle(at + const Offset(-12, 16), 1.6, white);
+    paintBuddyBook(
+        canvas, Rect.fromCenter(center: at, width: 10, height: 13), _purple);
   }
 
   void _closedBook(Canvas canvas) {

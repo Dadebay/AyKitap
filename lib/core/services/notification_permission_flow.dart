@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/notification_permission_dialog.dart';
 import 'app_prefs.dart';
+import 'local_notifications_service.dart';
 import 'onesignal_service.dart';
 
 /// Owns *when* the app asks for notification permission.
@@ -69,6 +70,9 @@ class NotificationPermissionFlow {
     await AppPrefs.setNotificationPromptSeen();
 
     if (!enabled) {
+      // Scheduled on the phone itself, so unsubscribing does not stop it.
+      LocalNotificationsService.instance.cancelReminder().catchError(
+          (Object error) => debugPrint('Reminder not cancelled: $error'));
       await OneSignalService.instance.setSubscribed(false);
       return false;
     }

@@ -18,6 +18,7 @@ import '../../core/services/firebase_messaging_service.dart';
 import '../../core/services/support_service.dart';
 import '../../core/services/streak_service.dart';
 import '../../core/services/notification_permission_flow.dart';
+import '../../core/services/analytics_service.dart';
 import '../../core/services/onesignal_service.dart';
 import '../../core/services/purchase_mode_service.dart';
 import '../../core/services/revenue_cat_service.dart';
@@ -156,6 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // app wrote removed, so a different account signing in on this device
     // can't inherit the previous one's segmentation.
     await OneSignalService.instance.logout();
+    await AnalyticsService.instance.setUser(null);
     // Same reasoning as the OneSignal call above, for store purchases: drop
     // the App User ID binding so the next account on this device starts
     // anonymous rather than inheriting this one's entitlement.

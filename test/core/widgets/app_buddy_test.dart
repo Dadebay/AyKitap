@@ -5,7 +5,9 @@ import 'package:aykitap/core/models/collection.dart';
 import 'package:aykitap/core/models/library_book.dart';
 import 'package:aykitap/core/services/app_prefs.dart';
 import 'package:aykitap/core/services/buddy_book_service.dart';
+import 'package:aykitap/core/services/buddy_care.dart';
 import 'package:aykitap/core/services/buddy_memory.dart';
+import 'package:aykitap/core/services/daily_reading_goal_service.dart';
 import 'package:aykitap/core/services/device_tier.dart';
 import 'package:aykitap/core/services/home_data_service.dart';
 import 'package:aykitap/core/widgets/app_buddy.dart';
@@ -212,6 +214,52 @@ void main() {
     expect(reopened.today, isNull);
   });
 
+  test('gets worse without reading, and one step better per goal met', () {
+    final care = BuddyCare()..startOn(0);
+    expect([for (var day = 0; day <= 6; day++) care.neglectOn(day)],
+        [0, 0, 1, 2, 2, 3, 3]);
+
+    care.goalMet(6);
+    expect(care.neglectOn(6), 2);
+    care.goalMet(6); // the same day counts once
+    expect(care.neglectOn(7), 2);
+    care.goalMet(7);
+    expect(care.neglectOn(7), 1);
+    care.goalMet(8);
+    expect(care.neglectOn(8), 0);
+    care.goalMet(3); // late news about an earlier day
+    expect(care.neglectOn(9), 0);
+    expect(care.neglectOn(13), 3);
+  });
+
+  test('misses the reader on the fourth evening, across a year end', () {
+    expect(buddyReminderTime(DateTime(2026, 12, 30, 23, 50)),
+        DateTime(2027, 1, 3, 19));
+  });
+
+  test('its care survives a restart but not another account', () async {
+    int? user = 1;
+    SharedPreferences.setMockInitialValues(
+        {'buddy_care_v1': '{"user":1,"day":0,"base":0,"best":8}'});
+    DailyReadingGoalService.instance.resetForTest();
+    addTearDown(DailyReadingGoalService.instance.resetForTest);
+    final care = BuddyCare(userId: () async => user);
+    await care.refresh();
+    expect(care.neglect, 3);
+    expect(care.outfits, 2);
+
+    await DailyReadingGoalService.instance.record(15 * 60);
+    expect(care.neglect, 2);
+    final reopened = BuddyCare(userId: () async => user);
+    await reopened.refresh();
+    expect(reopened.neglect, 2);
+
+    user = 2;
+    await reopened.refresh();
+    expect(reopened.neglect, 0);
+    expect(reopened.outfits, 0);
+  });
+
   testWidgets('talks when tapped, leaves the page usable, can be hidden',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
@@ -251,7 +299,13 @@ void main() {
         await tester.pumpWidget(Center(
             child: CustomPaint(
                 size: AppBuddy.size,
-                painter: BuddyPainter(kind, BuddyBrain()..mood = mood, time))));
+                painter: BuddyPainter(
+                    kind,
+                    BuddyBrain()
+                      ..mood = mood
+                      ..neglect = 3
+                      ..outfits = 4,
+                    time))));
         expect(tester.takeException(), isNull, reason: '$kind $mood');
       }
     }

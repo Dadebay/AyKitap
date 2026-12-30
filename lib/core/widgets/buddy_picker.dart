@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../localization/strings/buddy_strings.dart';
 import '../services/app_prefs.dart';
+import '../services/buddy_care.dart';
 import '../services/device_tier.dart';
 import '../theme/app_colors.dart';
 import 'app_buddy.dart';
@@ -56,22 +57,29 @@ class _BuddyPickerState extends State<BuddyPicker>
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Listenable.merge([buddyEnabled, buddyKind]),
-        builder: (context, _) => Column(children: [
-          // Plain rows: a dialog measures its content, which a GridView
-          // cannot answer.
-          for (var i = 0; i < BuddyKind.values.length; i += widget.columns)
-            Row(children: [
-              for (final kind in BuddyKind.values.skip(i).take(widget.columns))
-                Expanded(
-                  child: AspectRatio(
-                    aspectRatio: 0.9,
-                    child: Padding(
-                        padding: const EdgeInsets.all(5), child: _card(kind)),
+        listenable:
+            Listenable.merge([buddyEnabled, buddyKind, BuddyCare.instance]),
+        builder: (context, _) {
+          _walking
+            ..neglect = BuddyCare.instance.neglect
+            ..outfits = BuddyCare.instance.outfits;
+          return Column(children: [
+            // Plain rows: a dialog measures its content, which a GridView
+            // cannot answer.
+            for (var i = 0; i < BuddyKind.values.length; i += widget.columns)
+              Row(children: [
+                for (final kind
+                    in BuddyKind.values.skip(i).take(widget.columns))
+                  Expanded(
+                    child: AspectRatio(
+                      aspectRatio: 0.9,
+                      child: Padding(
+                          padding: const EdgeInsets.all(5), child: _card(kind)),
+                    ),
                   ),
-                ),
-            ]),
-        ]),
+              ]),
+          ]);
+        },
       );
 
   Widget _card(BuddyKind kind) {
