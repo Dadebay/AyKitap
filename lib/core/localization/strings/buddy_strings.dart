@@ -56,7 +56,7 @@ class BuddyStrings {
     final to = name == null ? '' : ', $name';
     return t(
         tk: 'Men senden öýkeledim$to!',
-        ru: 'Я на тебя в обиде$to!',
+        ru: 'Я на тебя обиделся$to!',
         tr: 'Sana küstüm$to!',
         en: 'I’m not talking to you$to!');
   }
@@ -120,8 +120,6 @@ class BuddyStrings {
       en: 'Read $minutes minutes a day to keep your buddy fed and happy. Without reading it gets hungry, then sad and dirty. Days read in a row earn new outfits.');
   static String outfit(BuddyOutfit outfit) => switch (outfit) {
         BuddyOutfit.scarf => t(tk: 'Şarf', ru: 'Шарф', tr: 'Atkı', en: 'Scarf'),
-        BuddyOutfit.cape =>
-          t(tk: 'Plaş', ru: 'Плащ', tr: 'Pelerin', en: 'Cape'),
         BuddyOutfit.medal =>
           t(tk: 'Medal', ru: 'Медаль', tr: 'Madalya', en: 'Medal'),
         BuddyOutfit.crown => t(tk: 'Täç', ru: 'Корона', tr: 'Taç', en: 'Crown'),

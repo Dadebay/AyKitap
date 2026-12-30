@@ -10,7 +10,7 @@ import 'snowfall.dart';
 enum BuddyKind { pompom, cat, owl, bunny, lamb, book }
 
 /// Earned by reading, in this order; see `BuddyCare.outfitDays`.
-enum BuddyOutfit { scarf, cape, medal, crown }
+enum BuddyOutfit { scarf, medal, crown }
 
 const _navy = Color(0xFF0D1B4A);
 const _yellow = Color(0xFFFFD07A);
@@ -120,7 +120,6 @@ class BuddyPainter extends CustomPainter {
       BuddyKind.lamb => (-17.0, 21.0),
       BuddyKind.book => (-33.0, 27.0),
     };
-    if (_wears(BuddyOutfit.cape)) _cape(canvas, neckY, neckWidth);
     final hatY = switch (kind) {
       BuddyKind.pompom => _pompom(canvas),
       BuddyKind.cat => _cat(canvas),
@@ -590,18 +589,6 @@ class BuddyPainter extends CustomPainter {
         white);
     canvas.drawCircle(const Offset(-20, -9), 4.2, white);
     canvas.restore();
-  }
-
-  void _cape(Canvas canvas, double y, double w) {
-    final sway = math.sin(_t * 2.2) * 3;
-    canvas.drawPath(
-        Path()
-          ..moveTo(-w, y - 3)
-          ..quadraticBezierTo(-w - 20, y + 10, -w - 15 + sway, -2)
-          ..lineTo(w + 15 + sway, -2)
-          ..quadraticBezierTo(w + 20, y + 10, w, y - 3)
-          ..close(),
-        Paint()..color = const Color(0xFF2F6BFF));
   }
 
   void _scarf(Canvas canvas, double y, double w) {

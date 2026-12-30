@@ -20,7 +20,7 @@ class BuddyCare extends ChangeNotifier {
   static final instance = BuddyCare();
 
   /// Best streak, in days, that earns each [BuddyOutfit].
-  static const outfitDays = [3, 7, 14, 30];
+  static const outfitDays = [3, 14, 30];
 
   final Future<int?> Function() _userId;
   bool _listening = false;

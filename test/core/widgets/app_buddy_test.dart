@@ -240,7 +240,7 @@ void main() {
   test('its care survives a restart but not another account', () async {
     int? user = 1;
     SharedPreferences.setMockInitialValues(
-        {'buddy_care_v1': '{"user":1,"day":0,"base":0,"best":8}'});
+        {'buddy_care_v1': '{"user":1,"day":0,"base":0,"best":14}'});
     DailyReadingGoalService.instance.resetForTest();
     addTearDown(DailyReadingGoalService.instance.resetForTest);
     final care = BuddyCare(userId: () async => user);
@@ -304,7 +304,7 @@ void main() {
                     BuddyBrain()
                       ..mood = mood
                       ..neglect = 3
-                      ..outfits = 4,
+                      ..outfits = BuddyOutfit.values.length,
                     time))));
         expect(tester.takeException(), isNull, reason: '$kind $mood');
       }
