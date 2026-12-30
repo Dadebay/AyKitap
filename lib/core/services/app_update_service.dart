@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:developer';
 import 'dart:io' show Platform;
 
@@ -78,7 +79,8 @@ class AppUpdateService {
   // ignore: unnecessary_nullable_for_final_variable_declarations
   static const String? debugInstalledVersionOverride = '1.0.0';
 
-  static final Dio _dio = Dio(BaseOptions(
+  @visibleForTesting
+  static final Dio dio = Dio(BaseOptions(
     connectTimeout: const Duration(seconds: 8),
     receiveTimeout: const Duration(seconds: 8),
     // Play serves a different page to an unrecognised client; iTunes does
@@ -112,7 +114,7 @@ class AppUpdateService {
       updateDebugLog(
           'Asking ${Platform.isIOS ? "App Store" : "Google Play"}...');
       final release = Platform.isIOS
-          ? await _appStore(info.packageName)
+          ? await appStoreRelease(info.packageName)
           : await _playStore(info.packageName);
       if (release == null) {
         updateDebugLog(
@@ -152,14 +154,17 @@ class AppUpdateService {
   /// It answers per storefront and defaults to the US one, where an app that
   /// only ships to a few countries does not exist; an empty result there is
   /// not "no update", so the app's own regions are tried before giving up.
-  Future<(String, Uri)?> _appStore(String bundleId) async {
+  @visibleForTesting
+  Future<(String, Uri)?> appStoreRelease(String bundleId) async {
     for (final country in const ['tm', 'tr', 'ru', 'us']) {
-      final response = await _dio.get<Map<String, dynamic>>(
+      // Apple labels this JSON `text/javascript`, which Dio does not decode.
+      final response = await dio.get<String>(
         'https://itunes.apple.com/lookup',
         queryParameters: {'bundleId': bundleId, 'country': country},
-        options: Options(responseType: ResponseType.json),
+        options: Options(responseType: ResponseType.plain),
       );
-      final results = response.data?['results'] as List?;
+      final lookup = jsonDecode(response.data ?? '{}') as Map<String, dynamic>;
+      final results = lookup['results'] as List?;
       if (results == null || results.isEmpty) continue;
       final first = results.first as Map<String, dynamic>;
       final version = first['version'] as String?;
@@ -181,7 +186,7 @@ class AppUpdateService {
   /// which is survivable, because failing to find it just skips the check.
   Future<(String, Uri)?> _playStore(String packageId) async {
     final pageUrl = 'https://play.google.com/store/apps/details?id=$packageId';
-    final response = await _dio.get<String>(
+    final response = await dio.get<String>(
       pageUrl,
       queryParameters: {'hl': 'en', 'gl': 'US'},
       options: Options(responseType: ResponseType.plain),
